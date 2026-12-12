@@ -127,7 +127,7 @@ spawned, so the command's own run time is excluded on purpose.
 **Finding:** steady-state overhead is about 45 to 60 ms and inside the budget. Opening a
 store that holds the 10 000-record cap costs about 1.6 s and 136 MB once per process, on the
 first `run_and_watch` after startup. That is over the 300 ms budget. Filed as a follow-up
-(TRP-96): read the file lazily or stream the retention pass. Not fixed here (out of scope).
+(TRP-96, BUG-022). Root cause was not parsing but retention: pruning rewrote the whole file whenever the count was one over the cap, which at the cap happened on nearly every process start. Fixed with a slack margin; re-measured first run 271 ms (was 1 629 ms).
 **Traps:** the "off" arm uses a handler that returns at once, so "added" equals the full
 wrapped time. Run the file detached with output to a log: a foreground run was stopped
 once while host memory was tight.

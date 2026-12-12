@@ -36,7 +36,7 @@ import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256Hex } from "@/evidence/canonical.js";
 import { type EvidenceRecord, isEvidenceRecord } from "@/evidence/types.js";
-import { EVIDENCE_MAX_AGE_MS, EVIDENCE_MAX_RECORDS } from "@/constants/evidence.js";
+import { EVIDENCE_MAX_AGE_MS, EVIDENCE_MAX_RECORDS, EVIDENCE_PRUNE_AGE_SLACK_MS, EVIDENCE_PRUNE_COUNT_SLACK_RATIO } from "@/constants/evidence.js";
 
 /** A record before the store signs it. */
 export type UnsignedRecord = Omit<EvidenceRecord, "integrity">;
@@ -163,11 +163,17 @@ export function createEvidenceStore(path: string, opts: EvidenceStoreOptions = {
   const cutoff = now() - maxAgeMs;
   const inWindow = records.filter((r) => Date.parse(r.result.finished_at) >= cutoff);
   const kept = inWindow.slice(Math.max(0, inWindow.length - maxRecords));
+  // TRP-96: prune only past a slack margin (count or age), then trim to the exact limits.
+  // Pruning rewrites the whole file, so doing it for one extra or one expired record meant a
+  // full rewrite on nearly every process start at the cap.
+  const countSlack = Math.max(1, Math.floor(maxRecords * EVIDENCE_PRUNE_COUNT_SLACK_RATIO));
+  const needsPrune = records.length > maxRecords + countSlack
+    || records.some((r) => Date.parse(r.result.finished_at) < cutoff - EVIDENCE_PRUNE_AGE_SLACK_MS);
   const oldTip = records.length > 0 ? records[records.length - 1].integrity.record_hash : null;
   let tip: string | null = oldTip;
 
   // Never launder a broken chain: only prune a file that verifies end to end.
-  if (kept.length !== records.length && verify(records) === null) {
+  if (needsPrune && kept.length !== records.length && verify(records) === null) {
     const rewritten = rechain(kept, null);
     ensureDir(path);
     const tmp = `${path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
