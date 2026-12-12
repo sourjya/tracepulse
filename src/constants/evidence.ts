@@ -82,7 +82,7 @@ export const EVIDENCE_DECISION_REASONS: readonly string[] = [
   "no_record", "schema_v1", "analyzer_changed", "origin_insufficient", "last_not_passed",
   "capture_incomplete", "unverifiable_record",
   "content_changed", "lockfile_changed", "toolchain_changed", "env_changed", "platform_changed",
-  "policy_changed", "expired", "flaky", "inputs_identical", "internal_error", "tier_never_reuses",
+  "policy_changed", "expired", "clock_skew", "flaky", "inputs_identical", "internal_error", "tier_never_reuses",
   // Hint reasons (Phase 1.5) may also explain a `not_eligible` decision.
   ...EVIDENCE_HINT_REASONS,
 ];
