@@ -6,20 +6,20 @@ All test/build/lint runs via TracePulse `run_and_watch`. One branch, one PR at t
 
 ## Phase A — Pure building blocks
 
-- [ ] **A1. Constants + types (REQ-5 AC2, design §3).** RED:
+- [x] **A1. Constants + types (REQ-5 AC2, design §3).** RED:
   `tests/unit/evidence/types.test.ts` — `isEvidenceRecord` accepts a well-formed fixture,
   rejects missing `execution_id`, wrong `schema`, non-object. GREEN:
   `src/constants/evidence.ts`, `src/evidence/types.ts`.
-- [ ] **A2. Canonical JSON + sha256 (REQ-2 AC3, REQ-3 AC6).** RED:
+- [x] **A2. Canonical JSON + sha256 (REQ-2 AC3, REQ-3 AC6).** RED:
   `tests/unit/evidence/canonical.test.ts` — key order independence; arrays keep order;
   `undefined` dropped; nested objects; `sha256Hex("")` known vector. GREEN:
   `src/evidence/canonical.ts`.
-- [ ] **A3. Command normalization (REQ-2 AC1–AC4, REQ-3 AC5).** RED:
+- [x] **A3. Command normalization (REQ-2 AC1–AC4, REQ-3 AC5).** RED:
   `tests/unit/evidence/normalize-command.test.ts` — whitespace collapse; `KEY=v` prefix
   moved to declared env; filtered run ≠ unfiltered key; `timeout_seconds` not in key;
   `inherit_env` changes key; secret-shaped declared name → name only, not in digest, flag
   set; argv redacted. GREEN: `src/evidence/normalize-command.ts`.
-- [ ] **A4. Derived status (REQ-4 AC1–AC3).** RED: `tests/unit/evidence/status.test.ts` —
+- [x] **A4. Derived status (REQ-4 AC1–AC3).** RED: `tests/unit/evidence/status.test.ts` —
   timeout → `timed_out`; null exit no timeout → `errored`; exit 1 → `failed`; vitest exit 0
   total 0 → `incomplete`; vitest exit 0 no counts → `incomplete`; vitest 5 passed →
   `passed`; `npx tsc --noEmit` exit 0 → `passed`; `uv run pytest` recognized. GREEN:

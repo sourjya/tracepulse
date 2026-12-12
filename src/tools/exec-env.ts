@@ -28,7 +28,7 @@ const SECRET_NAME =
   /(^|_)(KEY|KEYS|TOKEN|TOKENS|SECRET|SECRETS|PASSWORD|PASSWD|PWD|CREDENTIAL|CREDENTIALS|PRIVATE)($|_)|(^|_)(DATABASE_URL|DSN)($|_)/i;
 
 /** True when a var should be dropped from a child's environment. */
-function isSecretShaped(name: string, value: string | undefined): boolean {
+export function isSecretShaped(name: string, value: string | undefined): boolean {
   if (SECRET_NAME.test(name)) return true;
   // Value-based catch for oddly-named secrets (reuses the redactor, no dup patterns).
   if (value && redact(value) !== value) return true;
