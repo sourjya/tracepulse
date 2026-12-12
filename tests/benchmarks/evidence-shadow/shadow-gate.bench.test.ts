@@ -9,7 +9,7 @@
  * cases, at least 500 decisions and 200 deliberate mutations. Documented gaps, out-of-scope
  * cases and wrong hermetic claims are reported separately and need an owner decision.
  *
- * Method and results: docs/research/experiments-index.md (Experiment 4).
+ * Method and results: docs/research/experiments-index.md (Experiment 2e).
  */
 
 import { describe, it, expect } from "vitest";

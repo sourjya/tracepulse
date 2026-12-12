@@ -158,7 +158,7 @@ invalidated on every edit and every commit).
 
 ---
 
-## Experiment 4: Evidence Reuse Safety Gate (TRP-97)
+## Experiment 2e: Evidence Reuse Safety Gate (TRP-97)
 
 **Files:** `tests/benchmarks/evidence-shadow/` (`harness.ts`, `scenarios.ts`, `shadow-gate.bench.test.ts`)
 **Question:** can the decision engine ever call a stale or invalid verification result
