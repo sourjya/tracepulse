@@ -798,7 +798,8 @@ export function createMcpServer(
       env: z.record(z.string(), z.string()).optional().describe("Env vars to pass to the command (e.g., { DATABASE_URL: '...' }). Secret-shaped vars are scrubbed from the inherited environment by default — declare any the command needs here."),
       inherit_env: z.boolean().optional().describe("Opt out of secret env scrubbing and inherit the full environment. Use only when a command needs vars TracePulse would otherwise drop."),
     },
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    // TRP-94: it runs commands that write files and records evidence, so it is not read-only.
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, (args) => runAndWatchWithEvidence(args as Record<string, unknown>));
 
   registerTool("get_requests", {
