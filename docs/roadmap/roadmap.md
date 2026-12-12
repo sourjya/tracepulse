@@ -38,7 +38,7 @@ v0.9.31 (alpha - 45 MCP tools, 25 parsers, 1380 tests)
 | M26: Intelligent Feedback | Deep Research + Feedback | v1.1 | 🔲 Spec ready |
 | M27: Effectiveness Telemetry | Field Usage + ROI | v1.1 | 🟡 In Progress (D1+D4+D16 shipped) |
 | M28: Safe Agent Command Execution | Security — v0.9.31 Threat Model | v0.9.31+ | 🟡 Phase A build-ready (reviewed); Phase B gated on B-0 |
-| M29: Verification Evidence (record → decide → reuse) | [Plan](../research/verification-evidence-reuse.md) · [ADR-005](../decisions/ADR-005-verification-evidence-store.md) · [ADR-006](../decisions/ADR-006-evidence-coverage-manifest.md) · [ADR-007](../decisions/ADR-007-evidence-shadow-decision-tool.md) (proposed) · TRP-90/TRP-92/TRP-95/TRP-97 | v1.1 | 🟡 Phase 1 (record, shadow mode) and Phase 1.5 (coverage manifest) built — TRP-92, TRP-95; Phase 2 gated on the extended benchmark and owner approval |
+| M29: Verification Evidence (record → decide → reuse) | [Plan](../research/verification-evidence-reuse.md) · [ADR-005](../decisions/ADR-005-verification-evidence-store.md) · [ADR-006](../decisions/ADR-006-evidence-coverage-manifest.md) · [ADR-007](../decisions/ADR-007-evidence-shadow-decision-tool.md) · TRP-90/TRP-92/TRP-95/TRP-97 | v1.1 | 🟡 Phase 1 (record, shadow mode) and Phase 1.5 (coverage manifest) built — TRP-92, TRP-95; Phase 2 gated on the extended benchmark and owner approval |
 
 ## Reviews
 
@@ -500,7 +500,7 @@ See `docs/ideas/log-ingestion-flexibility.md` for full technical designs.
 | [ADR-004](../decisions/ADR-004-claude-code-harness-parity.md) | Claude Code harness parity — dogfood the gate + port Kiro hooks | 2026-07-18 |
 | [ADR-005](../decisions/ADR-005-verification-evidence-store.md) | Verification evidence store — record every run_and_watch, decide later (M29) | 2026-12-12 |
 | [ADR-006](../decisions/ADR-006-evidence-coverage-manifest.md) | Evidence coverage manifest — record what was observed, not just a digest (M29) | 2026-12-12 |
-| [ADR-007](../decisions/ADR-007-evidence-shadow-decision-tool.md) | Evidence shadow decision tool — decide read-only, prove before reuse (M29, proposed) | 2026-12-12 |
+| [ADR-007](../decisions/ADR-007-evidence-shadow-decision-tool.md) | Evidence shadow decision tool — decide read-only, prove before reuse (M29) | 2026-12-12 |
 
 ## Feedback Log
 

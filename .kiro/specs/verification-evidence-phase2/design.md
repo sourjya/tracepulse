@@ -1,6 +1,6 @@
 # Design: Verification Evidence Phase 2 (shadow decision tool)
 
-Ticket TRP-97 · ADR-007 · Requirements `requirements.md` · Tasks `tasks.md`
+Ticket TRP-97 · **Approved by the owner 2026-12-12 (all six open questions as recommended; code still waits for the policy layer's confirmation of the schema)** · ADR-007 · Requirements `requirements.md` · Tasks `tasks.md`
 Inputs: plan sections 6.2 and 7, safety review sections 3 to 5, ADR-005, ADR-006.
 
 ## 1. Architecture

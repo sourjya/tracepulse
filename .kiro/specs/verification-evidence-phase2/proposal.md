@@ -3,7 +3,7 @@
 **Ticket:** TRP-97 · **Plan:** `docs/research/verification-evidence-reuse.md` (sections 6.2, 7, 10)
 **Review:** `docs/research/verification-evidence-phase2-safety-review.md` · **ADR:** ADR-007 (proposed)
 **Builds on:** Phase 1 (TRP-92) and Phase 1.5 (TRP-95), both merged.
-**Status:** design only. No code until the owner approves this spec and the policy schema is agreed.
+**Status:** design approved by the owner 2026-12-12. No code until the policy layer confirms the policy schema (task A gate).
 
 ## Problem
 

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | Proposed (awaiting owner approval) |
+| **Status** | Accepted (owner, 2026-12-12) |
 | **Date** | 2026-12-12 |
 | **Decision Makers** | Maintainers (TRP-97) |
 | **Ticket** | TRP-97 |
@@ -60,3 +60,12 @@ passing after an input change does not prove the old evidence was valid.
 - The policy loader caps size and profile count and treats any parse problem as invalid.
 - Authorization of the policy file prevents self-approval by an agent that edits both.
 - A forged record file is caught by chain verification (rule 14); a forged policy by rule 3.
+
+## Owner answers to the open questions (2026-12-12), all six as recommended
+
+1. Policy schema: share the draft and fixtures with the policy layer first; Phase 2 code starts after they confirm `tier`, `required_exact` names and `origin_required`.
+2. Policy file path: `.tracepulse/verification-policy.json`, tracked in git.
+3. Shadow mode default: off unless `TRACEPULSE_EVIDENCE_SHADOW=on`; revisit after the first 500 decisions.
+4. Benchmark repositories: generated fixture repos in this repo plus this repo; real repos supply shadow files from their own sessions.
+5. Policy digest: add an optional `policy_digest` to records as the first Phase 2 task, test first.
+6. Accepted analyzer versions: `[2]`, extended only by a code change.
