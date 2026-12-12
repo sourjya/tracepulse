@@ -10,10 +10,10 @@ the owner approves this spec and answers the design section 12 questions.
 - [x] A3. `src/evidence/policy-source.ts`: locate file, tracked and clean check against HEAD. Real-git test `tests/integration/evidence/policy-source.test.ts` (untracked, modified, staged, symlink, oversize).
 
 ## Phase B: Index and decision (gate: A done)
-- [ ] B1. Optional `policy_digest` on records (open question 5). Test in `types-v2`-style new file.
-- [ ] B2. `src/evidence/index.ts` in-memory index, flake flag, 50 per key; store open returns index data. Tests incl. 10 000-record lookup under 200 ms.
-- [ ] B3. `src/evidence/decide.ts`, one test per rule 1 to 19 plus a rule-order test and an exception-to-`fresh_required` test: `tests/unit/evidence/decide.test.ts`.
-- [ ] B4. Property test: for random records and mutations, `valid_reusable` never appears when any required category differs.
+- [x] B1. Optional `policy_digest` on records (open question 5). Test in `types-v2`-style new file.
+- [x] B2. `src/evidence/index.ts` in-memory index, flake flag, 50 per key; store open returns index data. Tests incl. 10 000-record lookup under 200 ms.
+- [x] B3. `src/evidence/decide.ts`, one test per rule 1 to 19 plus a rule-order test and an exception-to-`fresh_required` test: `tests/unit/evidence/decide.test.ts`.
+- [x] B4. Property test: for random records and mutations, `valid_reusable` never appears when any required category differs.
 
 ## Phase C: Tool (gate: B done)
 - [ ] C1. `src/tools/get-verification-evidence.ts` and registration with the read-only annotations. Tests: no spawn, no write (spy on fs and child_process), path-escape rejection, privacy scan.
@@ -38,3 +38,5 @@ the owner approves this spec and answers the design section 12 questions.
 - [ ] F4. Owner decision on enabling Phase 3. This is the end of Phase 2.
 
 Note: Phase A built test-first on `feat/trp-97-policy-schema`. The JSON Schema is generated from the parser's zod schema (a test keeps them equal); the 25 fixtures in `schemas/fixtures/verification-policy/` are the full conformance contract because JSON Schema cannot express the tier and uniqueness rules. `schemas` was added to the package `files` list so the schema ships.
+
+Note: Phase B built test-first on `feat/trp-97-phase-b`. Additions beyond the design: reason `clock_skew` (a record finished in the future); `not_applicable` satisfies a required category; `absent` only when the profile lists it in `allow_absent`; extra args beyond the profile prefix mean `filtered_scope` unless `allow_filters`; tier V4 returns `tier_never_reuses`. B4 uses a seeded generator and an independent oracle (no new dependency); a deliberate break of rule 15 made 15 tests fail, so the properties can fail.
