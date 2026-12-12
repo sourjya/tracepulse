@@ -72,6 +72,38 @@ export const EVIDENCE_PRUNE_COUNT_SLACK_RATIO = 0.1;
 export const EVIDENCE_PRUNE_AGE_SLACK_MS = 24 * 60 * 60 * 1000;
 
 /**
+ * Closed list of decision reason codes for `get_verification_evidence` and shadow entries
+ * (TRP-97, design section 4). A closed list on purpose: responses never carry free text,
+ * paths or values. Order follows the decision rules.
+ */
+export const EVIDENCE_DECISION_REASONS: readonly string[] = [
+  "no_policy", "policy_invalid", "policy_unauthorized", "no_profile",
+  "class_not_hermetic", "filtered_scope", "unverifiable_now",
+  "no_record", "schema_v1", "analyzer_changed", "origin_insufficient", "last_not_passed",
+  "capture_incomplete", "unverifiable_record",
+  "content_changed", "lockfile_changed", "toolchain_changed", "env_changed", "platform_changed",
+  "policy_changed", "expired", "flaky", "inputs_identical", "internal_error", "tier_never_reuses",
+  // Hint reasons (Phase 1.5) may also explain a `not_eligible` decision.
+  ...EVIDENCE_HINT_REASONS,
+];
+
+/** Policy file location relative to the project root (owner decision, TRP-97). Must be tracked in git. */
+export const POLICY_FILE_REL = ".tracepulse/verification-policy.json";
+
+/** Largest policy file the loader reads (bytes). Bounded so a hostile file cannot cost memory. */
+export const POLICY_MAX_BYTES = 64 * 1024;
+
+/** Most profiles one policy may declare. */
+export const POLICY_MAX_PROFILES = 100;
+
+/** Accepted policy schema MAJOR version. A different MAJOR fails closed (policy_invalid). */
+export const POLICY_SCHEMA_MAJOR = 1;
+
+/** Default and ceiling for how long a record stays valid, in hours (owner decision D4). */
+export const POLICY_DEFAULT_MAX_AGE_HOURS = 24;
+export const POLICY_MAX_AGE_HOURS_CEILING = 168;
+
+/**
  * Shell metacharacters run_and_watch rejects before spawning anything. Must stay in sync
  * with the SHELL_META check in src/tools/run-and-watch.ts; used only to skip evidence work
  * for commands that will never run (a mismatch costs latency, never correctness).

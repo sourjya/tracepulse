@@ -32,7 +32,8 @@
   "files": [
     "dist",
     "bin",
-    "skills"
+    "skills",
+    "schemas"
   ],
   "engines": {
     "node": ">=22.0.0"
