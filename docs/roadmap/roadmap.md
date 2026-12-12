@@ -38,7 +38,7 @@ v0.9.31 (alpha - 45 MCP tools, 25 parsers, 1380 tests)
 | M26: Intelligent Feedback | Deep Research + Feedback | v1.1 | 🔲 Spec ready |
 | M27: Effectiveness Telemetry | Field Usage + ROI | v1.1 | 🟡 In Progress (D1+D4+D16 shipped) |
 | M28: Safe Agent Command Execution | Security — v0.9.31 Threat Model | v0.9.31+ | 🟡 Phase A build-ready (reviewed); Phase B gated on B-0 |
-| M29: Verification Evidence (record → decide → reuse) | [Plan](../research/verification-evidence-reuse.md) · [ADR-005](../decisions/ADR-005-verification-evidence-store.md) · [ADR-006](../decisions/ADR-006-evidence-coverage-manifest.md) · TRP-90/TRP-92/TRP-95 | v1.1 | 🟡 Phase 1 (record, shadow mode) built — TRP-92; Phase 2 gated on owner review |
+| M29: Verification Evidence (record → decide → reuse) | [Plan](../research/verification-evidence-reuse.md) · [ADR-005](../decisions/ADR-005-verification-evidence-store.md) · [ADR-006](../decisions/ADR-006-evidence-coverage-manifest.md) · TRP-90/TRP-92/TRP-95 | v1.1 | 🟡 Phase 1 (record, shadow mode) and Phase 1.5 (coverage manifest) built — TRP-92, TRP-95; Phase 2 gated on the extended benchmark and owner approval |
 
 ## Reviews
 

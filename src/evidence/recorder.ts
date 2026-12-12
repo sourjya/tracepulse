@@ -127,7 +127,7 @@ function fallbackFingerprint(input: FingerprintInput): Fingerprint {
  * @param status - Derived run status.
  * @returns Facts for {@link computeCoverage} and {@link deriveHint}.
  */
-function buildCoverageFacts(pre: Fingerprint, stable: boolean, status: CoverageFacts["status"]): CoverageFacts {
+export function buildCoverageFacts(pre: Fingerprint, stable: boolean, status: CoverageFacts["status"]): CoverageFacts {
   const obs = pre.observations;
   return {
     trackedObserved: pre.revision.head !== null && pre.revision.tree !== null && pre.revision.tracked_diff_digest !== null,

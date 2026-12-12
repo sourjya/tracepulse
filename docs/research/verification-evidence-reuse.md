@@ -455,3 +455,12 @@ The journal is truncated on startup, so these entries are also rolled up into
 | D2 | Who owns the policy-file schema? | **TracePulse owns the schema; the policy layer owns the content.** TracePulse publishes a versioned JSON Schema (`schemas/verification-policy.v1.json`) and rejects files that fail it (→ `fresh_required`). The policy layer writes profiles that conform. | The reader that enforces safety must define and validate what it accepts. The schema ships with the code that enforces it, so they never drift. A public tool cannot depend on a private schema. |
 | D3 | Where does evidence live? | **Phases 1–3:** `<worktree>/.tracepulse/evidence/` (the project's existing `.tracepulse/`, already gitignored). **Phase 4 (cross-worktree):** `~/.local/state/tracepulse/<repo-id>/evidence/`, HMAC key in `~/.config/tracepulse/`. | `.tracepulse/` is per worktree, because TracePulse writes it relative to its own working directory. Each worktree therefore has its own store. Sharing between worktrees needs one place outside them all. A user-level folder survives `git worktree remove` and is never inside a git directory. |
 | D4 | Default `max_age`? | **24 h.** Hard ceiling 7 d. Revisit with shadow-mode data. | Conservative start. The benchmark (§10.3) shows whether shorter is needed. |
+
+
+## 13. Phase 1.5 status (2026-12-12)
+
+Built (TRP-95, ADR-006): schema v2 records carry a per-category coverage manifest,
+`analyzer_version`, `stable`, an advisory `eligibility_hint` and fixed-list `hint_reasons`.
+Recording only; no reuse. Real-git tests document each known blind spot (`coverage-mutations`),
+the whole-path overhead is in Experiment 2c, and the privacy test covers the new fields.
+Open: store-open cost at 10 000 records (TRP-96).
