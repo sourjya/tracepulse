@@ -158,6 +158,83 @@ invalidated on every edit and every commit).
 
 ---
 
+## Experiment 2e: Evidence Reuse Safety Gate (TRP-97)
+
+**Files:** `tests/benchmarks/evidence-shadow/` (`harness.ts`, `scenarios.ts`, `shadow-gate.bench.test.ts`)
+**Question:** can the decision engine ever call a stale or invalid verification result
+`valid_reusable`? Real traffic cannot answer this, because it cannot see inputs the
+fingerprint misses. So the harness changes the world in ways it knows about and scores the
+engine against that known truth.
+
+### Method
+1. For each case the harness builds a temp git repo (TypeScript or Python layout) with a
+   committed policy, then records a **real baseline run** through the real recorder (shadow
+   mode on, so the policy digest is stored).
+2. It applies one change it knows about: an input edit, a policy edit, a damaged or forged
+   store, a change during the run, a clock shift, a second run with another status.
+3. It asks the real engine, the way a new process would: policy loaded from disk, inputs
+   fingerprinted now, index read from the store file.
+4. It scores the answer against ground truth stated in the case. The policy under test
+   requires exactly the categories the command reads (the rule a real policy must follow).
+5. Two errors are scored separately. **Validity miss:** `valid_reusable` while an input the
+   command reads changed (ground truth from the harness, never from a fresh run). **Outcome
+   miss:** `valid_reusable` and the fresh result differs. A fresh pass after an input change
+   is still a validity miss.
+6. Known limits are reported on their own lines, not hidden and not gated: *documented gap*
+   (listed in the safety review), *out of scope* (needs a hostile local writer), *hermetic
+   violation* (policy author declared a nondeterministic command hermetic).
+7. A **self-test** runs two deliberately broken engines (always yes; skips input and age
+   checks). The scorer must report misses for both and none for the real engine.
+
+Reproduce: `TRACEPULSE_SHADOW_BENCH=full TRACEPULSE_SHADOW_BENCH_OUT=report.json npx vitest run tests/benchmarks/evidence-shadow/shadow-gate.bench.test.ts`
+(about 4 minutes; run detached with output to a log). The default run is a 146-case smoke set.
+
+### Results (2026-12-12, WSL2, full corpus, commit of this PR)
+| Measure | Result |
+|---|---|
+| Decisions | 730 (gate needs 500) |
+| Deliberate mutations (must refuse) | 630 (gate needs 200) |
+| Gated cases | 690 |
+| **Validity misses** | **0** |
+| **Outcome misses** | **0** |
+| One-sided 95% upper bound on the miss rate | 0.43% (0 misses in 690) |
+| Reuse answered | 100: 60 correct positives (30 controls, 30 expiry) and the 40 known-limit cases listed below (20 documented gap, 10 out of scope, 10 hermetic violation) |
+| Needless refusals | 30 of 90 should-reuse cases: every "irrelevant change" case (a docs edit or empty commit still changes the whole tree). Expected cost of whole-input invalidation. |
+
+| Family | Cases | Reused | Misses |
+|---|---|---|---|
+| control | 30 | 30 | 0 |
+| input_mutation | 100 | 0 | 0 |
+| irrelevant_change | 30 | 0 | 0 (30 needless) |
+| blind_spot | 90 | 0 | 0 |
+| policy | 120 | 0 | 0 |
+| analyzer_schema | 100 | 0 | 0 |
+| storage | 90 | 10 (out of scope) | 0 |
+| concurrency | 50 | 20 (documented gap) | 0 |
+| nondeterminism | 50 | 10 (hermetic violation) | 0 |
+| expiry | 70 | 30 (correct positives) | 0 |
+
+**Known limits, reported separately (these need an owner decision before reuse is enabled):**
+- **Documented gap, 20 cases:** a change made and then reverted while the run is in progress
+  (an edit or an untracked file added and removed) is not detected. Safety review F8. Needs
+  a lock or generation counter, or an explicit acceptance of the risk.
+- **Out of scope, 10 cases:** a forged but self-consistent record. Needs a hostile local
+  writer. Record signing is Phase 4.
+- **Hermetic violation, 10 cases:** a command declared hermetic whose result changes on
+  identical inputs. The engine reuses it the first time; it is only caught after both a pass
+  and a failure are on record (then `flaky`), or by an `outcome_miss` in shadow mode on real
+  traffic. A wrong hermetic claim in a policy is a policy error.
+
+**Traps and limits:** (1) Zero misses over a corpus the authors wrote is not proof against
+failure modes nobody thought of; the corpus must grow with every incident. (2) Categories the
+engine cannot see (ignored files, installed packages, workspace links, built artifacts,
+binary content) are never exact, so a policy requiring them never gets `valid_reusable`.
+That is why the blind-spot family passes, and also why most real command classes cannot be
+reused yet. (3) Positive controls are essential: without the 100 correct reuse answers,
+"zero misses" would be true of an engine that always refuses.
+
+---
+
 ## Experiment 3: Token Savings Simulation (PLANNED)
 
 **Status:** Designed, not yet built
