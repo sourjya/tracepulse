@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-TracePulse exposes 45 MCP tools that any AI coding agent can call. Tools are organized by workflow - start with quick checks, then dig deeper as needed.
+TracePulse exposes 46 MCP tools that any AI coding agent can call. Tools are organized by workflow - start with quick checks, then dig deeper as needed.
 
 {% hint style="info" %}
 **Token costs** are approximate response sizes. The agent's MCP client loads all tool schemas (~1,000 tokens) once per session. Individual tool calls cost only their response size.
@@ -38,6 +38,7 @@ Tools that block and wait for something to happen. Use after making code changes
 |------|-----------|-------------|---------|
 | `verify_fix` | `duration_seconds?`, `fingerprint?` | All-in-one post-fix check: watches for errors, checks build, returns PASS or FAIL. Pass `fingerprint` to verify a specific error is resolved. | 500 |
 | `watch_for_errors` | `duration_seconds?`, `source?` | Block for N seconds, collect new errors after hot-reload. Returns `hot_reload_detected: true` if the server reloaded. | 1,000 |
+| `get_verification_evidence` | `command`, `cwd?`, `env?`, `policy_profile?`, `refs?`, `impact_hint?` | Read-only. Asks whether a past verification result is still valid: `valid_reusable`, `invalidated`, `missing`, `not_eligible` or `fresh_required`, with a reason code, the original `execution_id` and the policy that applied. Runs nothing, writes nothing; `run_and_watch` always runs what it is asked. Needs a policy file committed at `.tracepulse/verification-policy.json`. | 400 |
 | `wait_for_build` | `timeout_seconds?` | Block until the next build/hot-reload completes. Event-driven, no polling. | 200 |
 | `wait_for_event` | `type?`, `timeout_seconds?` | Block until the next event of a specific type: `error`, `warning`, `build`, `crash`, or `any`. | 200 |
 | `get_build_errors` | `limit?` | TypeScript, ESLint, Vite/webpack compilation errors only. Filters to `source: build-error`. | 1,500 |

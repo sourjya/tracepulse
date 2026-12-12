@@ -20,7 +20,7 @@ TracePulse watches your dev server's stdout/stderr, parses errors into structure
 
 ## Status
 
-🟡 **Alpha v0.9.31 - Phases 1-5 complete.** [Core pipeline](docs/architecture/architecture-guide.md#the-data-pipeline), [watch mode](docs/architecture/architecture-guide.md#mcp-tools---what-the-agent-can-call), [multi-process support](docs/architecture/architecture-guide.md#multi-process-architecture-phase-3), [frontend-backend correlation](docs/architecture/architecture-guide.md#frontend-backend-correlation-phase-4), proactive monitoring. [25 error parsers](docs/architecture/architecture-guide.md#error-parsers---what-languages-are-supported), [45 MCP tools](docs/architecture/architecture-guide.md#mcp-tools---what-the-agent-can-call), [1411 tests](tests/) passing.
+🟡 **Alpha v0.9.31 - Phases 1-5 complete.** [Core pipeline](docs/architecture/architecture-guide.md#the-data-pipeline), [watch mode](docs/architecture/architecture-guide.md#mcp-tools---what-the-agent-can-call), [multi-process support](docs/architecture/architecture-guide.md#multi-process-architecture-phase-3), [frontend-backend correlation](docs/architecture/architecture-guide.md#frontend-backend-correlation-phase-4), proactive monitoring. [25 error parsers](docs/architecture/architecture-guide.md#error-parsers---what-languages-are-supported), [46 MCP tools](docs/architecture/architecture-guide.md#mcp-tools---what-the-agent-can-call), [1411 tests](tests/) passing.
 
 ## Quick Start
 
@@ -218,6 +218,7 @@ Point directly to the built CLI:
 | `get_health_summary()` | One-line health check: errors, warnings, uptime | ~100 |
 | `verify_fix(duration_seconds?)` | All-in-one post-fix verification with pass/fail verdict | ~500 |
 | `verify_loop(claim, since?, fingerprint?)` | Composite fix verification with confidence scoring. Collapses 5-7 calls into 1. | ~300 |
+| `get_verification_evidence(command, cwd?, policy_profile?)` | Read-only: is a past verification result still valid for this command? Returns a decision, a reason code and the original `execution_id`. Runs nothing; `run_and_watch` always runs what it is asked. Needs a committed policy file. | ~400 |
 | `wait_for_build(timeout_seconds?)` | Block until next build completes (event-driven) | ~200 |
 | `wait_for_event(type?, timeout_seconds?)` | Block until next error/warning/build/crash event | ~200 |
 | `verify_mcp(command, timeout_seconds?)` | Test that an MCP server starts and responds to the initialize handshake. Use after changing server code or deps. | ~200 |
@@ -320,10 +321,10 @@ tracepulse start --persist "npm run dev"
 ```
 
 ```bash
-# Clustered mode (7 gateways instead of 45 tools - 80% schema reduction)
+# Clustered mode (7 gateways instead of 46 tools - 80% schema reduction)
 tracepulse start --clustered "npm run dev"
 ```
-Collapses 45 tools into 7 semantic gateways. The agent discovers sub-tools on demand, loading only what it needs. Schema overhead drops from ~1,000 to ~200 tokens per turn.
+Collapses 46 tools into 7 semantic gateways. The agent discovers sub-tools on demand, loading only what it needs. Schema overhead drops from ~1,000 to ~200 tokens per turn.
 
 ```bash
 # With HTTP transport (for multi-client scenarios)
