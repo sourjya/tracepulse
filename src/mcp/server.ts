@@ -59,6 +59,8 @@ import { buildAllowlist } from "@/tools/run-and-watch-allowlist.js";
 import { withEvidence } from "@/evidence/recorder.js";
 import { computeFingerprint, computeContentDigest, createDefaultFingerprintDeps } from "@/evidence/fingerprint.js";
 import { createEvidenceStore, type EvidenceStore } from "@/evidence/store.js";
+import { loadPolicy } from "@/evidence/policy-source.js";
+import { handleGetVerificationEvidence } from "@/tools/get-verification-evidence.js";
 import { randomUUID } from "node:crypto";
 import { handleGetRequests } from "@/tools/get-requests.js";
 import { autoCorrelate } from "@/correlation/auto-correlator.js";
@@ -764,16 +766,18 @@ export function createMcpServer(
   // per path so retention (a full file read) runs once per process, not per run.
   const fingerprintDeps = createDefaultFingerprintDeps();
   const evidenceStores = new Map<string, EvidenceStore>();
+  /** One store per path for the whole process, shared by the recorder and the read-only tool. */
+  const openEvidenceStore = (path: string): EvidenceStore => {
+    let store = evidenceStores.get(path);
+    if (!store) { store = createEvidenceStore(path); evidenceStores.set(path, store); }
+    return store;
+  };
   const runAndWatchWithEvidence = withEvidence(
     (args) => handleRunAndWatch(args, allowlist, buffer, options?.lifecycleHooks),
     {
       fingerprint: (input) => computeFingerprint(input, fingerprintDeps),
       contentDigest: (cwd) => computeContentDigest(cwd, fingerprintDeps),
-      openStore: (path) => {
-        let store = evidenceStores.get(path);
-        if (!store) { store = createEvidenceStore(path); evidenceStores.set(path, store); }
-        return store;
-      },
+      openStore: openEvidenceStore,
       now: Date.now,
       newId: randomUUID,
       env: process.env,
@@ -801,6 +805,32 @@ export function createMcpServer(
     // TRP-94: it runs commands that write files and records evidence, so it is not read-only.
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, (args) => runAndWatchWithEvidence(args as Record<string, unknown>));
+
+  // Read-only decision tool (TRP-97, ADR-007): may a past verification result be reused?
+  // Runs nothing and writes nothing; run_and_watch above still always runs what it is asked.
+  registerTool("get_verification_evidence", {
+    title: "Get Verification Evidence",
+    description:
+      "Ask whether a past verification result for a command is still valid. Read-only: runs nothing and writes nothing. Returns decision (valid_reusable, invalidated, missing, not_eligible, fresh_required), a reason code, the original execution_id, and the policy that applied. A valid_reusable answer is information only; run_and_watch always runs what it is asked.",
+    inputSchema: {
+      command: z.string().describe("The command, exactly as it would be passed to run_and_watch."),
+      cwd: z.string().optional().describe("Working directory, as for run_and_watch. Must be inside the project."),
+      env: z.record(z.string(), z.string()).optional().describe("Env vars as declared for run_and_watch (they are part of the command identity)."),
+      inherit_env: z.boolean().optional().describe("As for run_and_watch."),
+      policy_profile: z.string().optional().describe("Policy profile id to use instead of matching by command."),
+      refs: z.object({ task: z.string().optional(), milestone: z.string().optional() }).optional().describe("Opaque task and milestone references, echoed back when well formed."),
+      impact_hint: z.object({ paths: z.array(z.string()).max(100).optional(), source: z.string().optional() }).optional().describe("Change-impact hint. Accepted and ignored: it never changes a decision."),
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, (args) => handleGetVerificationEvidence(args as Record<string, unknown>, {
+    projectRoot: options?.cwd ?? process.cwd(),
+    cwdBase: process.cwd(),
+    fingerprint: (input) => computeFingerprint(input, fingerprintDeps),
+    loadPolicy: (root) => loadPolicy(root),
+    openStore: openEvidenceStore,
+    now: Date.now,
+    log: (msg) => { process.stderr.write(`${msg}\n`); },
+  }));
 
   registerTool("get_requests", {
     title: "Get Requests",

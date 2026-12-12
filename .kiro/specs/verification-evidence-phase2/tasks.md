@@ -16,9 +16,9 @@ the owner approves this spec and answers the design section 12 questions.
 - [x] B4. Property test: for random records and mutations, `valid_reusable` never appears when any required category differs.
 
 ## Phase C: Tool (gate: B done)
-- [ ] C1. `src/tools/get-verification-evidence.ts` and registration with the read-only annotations. Tests: no spawn, no write (spy on fs and child_process), path-escape rejection, privacy scan.
-- [ ] C2. Annotation test and tool description; add to the gateway cluster inventory test only by a new test file.
-- [ ] C3. `impact_hint` accepted and ignored (`hint_used: false`). Test.
+- [x] C1. `src/tools/get-verification-evidence.ts` and registration with the read-only annotations. Tests: no spawn, no write (spy on fs and child_process), path-escape rejection, privacy scan.
+- [x] C2. Annotation test and tool description; add to the gateway cluster inventory test only by a new test file.
+- [x] C3. `impact_hint` accepted and ignored (`hint_used: false`). Test.
 
 ## Phase D: Shadow mode (gate: C done)
 - [ ] D1. `src/evidence/shadow.ts` and the recorder hook behind `TRACEPULSE_EVIDENCE_SHADOW=on`. Tests: verdicts, failure isolation, result unchanged.
@@ -40,3 +40,5 @@ the owner approves this spec and answers the design section 12 questions.
 Note: Phase A built test-first on `feat/trp-97-policy-schema`. The JSON Schema is generated from the parser's zod schema (a test keeps them equal); the 25 fixtures in `schemas/fixtures/verification-policy/` are the full conformance contract because JSON Schema cannot express the tier and uniqueness rules. `schemas` was added to the package `files` list so the schema ships.
 
 Note: Phase B built test-first on `feat/trp-97-phase-b`. Additions beyond the design: reason `clock_skew` (a record finished in the future); `not_applicable` satisfies a required category; `absent` only when the profile lists it in `allow_absent`; extra args beyond the profile prefix mean `filtered_scope` unless `allow_filters`; tier V4 returns `tier_never_reuses`. B4 uses a seeded generator and an independent oracle (no new dependency); a deliberate break of rule 15 made 15 tests fail, so the properties can fail.
+
+Note: Phase C built test-first on `feat/trp-97-phase-c`. The tool is registered in the tp_watch cluster (so clustered mode still shows 7 gateways + 2 standalone) and the tool count in docs moved 45 to 46. The tool opens the store lazily and skips the fingerprint when the policy is unusable. End-to-end tests prove a real recorded run becomes `valid_reusable`, that a tracked edit invalidates it, that an edited uncommitted policy is refused, and that a repeat `run_and_watch` still runs.

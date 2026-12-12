@@ -13,7 +13,7 @@
     {
       "gateway": "tp_watch",
       "description": "Post-fix verification and event waiting. Use after a code change is applied.",
-      "tools": ["verify_fix", "verify_build", "verify_loop", "watch_for_errors", "wait_for_build", "wait_for_event"]
+      "tools": ["verify_fix", "verify_build", "verify_loop", "watch_for_errors", "wait_for_build", "wait_for_event", "get_verification_evidence"]
     },
     {
       "gateway": "tp_investigate",
