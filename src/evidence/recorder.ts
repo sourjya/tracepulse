@@ -32,6 +32,10 @@ import { EVIDENCE_SCHEMA_V2 } from "@/evidence/types.js";
 import { computeCoverage, deriveHint, type CoverageFacts } from "@/evidence/coverage.js";
 import type { UnsignedRecord } from "@/evidence/store.js";
 import type { TestCounts } from "@/tools/test-counts.js";
+import type { EvidenceIndex } from "@/evidence/index.js";
+import type { PolicyLoadResult } from "@/evidence/policy-source.js";
+import { buildShadowEntry, prepareShadow, type ShadowEntry, type ShadowPrep } from "@/evidence/shadow.js";
+import { EVIDENCE_SHADOW_ENV } from "@/constants/evidence.js";
 import { EVIDENCE_ANALYZER_VERSION, EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME, EVIDENCE_REJECTED_COMMAND_PATTERN, EVIDENCE_TOGGLE_ENV } from "@/constants/evidence.js";
 
 /** Minimal store surface the recorder needs. */
@@ -39,8 +43,23 @@ export interface RecorderStore {
   append(record: UnsignedRecord): EvidenceRecord;
 }
 
+/**
+ * Shadow mode collaborators (TRP-97). Optional: when absent, or when TRACEPULSE_EVIDENCE_SHADOW
+ * is not "on", the recorder behaves exactly as before.
+ */
+export interface RecorderShadowDeps {
+  /** Load and authorize the policy file. */
+  loadPolicy(projectRoot: string): Promise<PolicyLoadResult>;
+  /** The store's evidence index. Read before this run's record is appended. */
+  index(): EvidenceIndex;
+  /** Write one shadow entry. May return "ok", "full" or "failed"; may throw. */
+  appendShadow(entry: ShadowEntry): unknown;
+}
+
 /** Injected collaborators (production wiring lives in server.ts). */
 export interface RecorderDeps {
+  /** Shadow mode collaborators; see {@link RecorderShadowDeps}. */
+  shadow?: RecorderShadowDeps;
   /** Pre-run fingerprint (computeFingerprint bound to real deps). */
   fingerprint(input: FingerprintInput): Promise<Fingerprint>;
   /** Post-run content digest of the worktree containing cwd. */
@@ -196,6 +215,19 @@ export function withEvidence(
       fingerprintMs = deps.now() - t0;
     }
 
+    // Shadow mode (TRP-97): decide BEFORE the run, so the decision cannot see this run's result.
+    // The command runs below exactly as it would without shadow mode. Any failure is logged
+    // once and ignored.
+    let shadowPrep: ShadowPrep | null = null;
+    if (enabled && pre && deps.shadow && deps.env[EVIDENCE_SHADOW_ENV] === "on") {
+      try {
+        const policy = await deps.shadow.loadPolicy(deps.projectRoot);
+        shadowPrep = prepareShadow({ policy, fingerprint: pre, index: deps.shadow.index(), now: deps.now() });
+      } catch (err) {
+        logOnce("shadow", err);
+      }
+    }
+
     const startedAt = deps.now();
     const result = await handler(args);
     const finishedAt = deps.now();
@@ -245,7 +277,9 @@ export function withEvidence(
             duration_ms: typeof body.duration_ms === "number" ? body.duration_ms : finishedAt - startedAt,
           },
           timing: { fingerprint_ms: fingerprintMs },
-          policy: null,
+          // Shadow mode only (the policy is loaded only then): profile summary and policy digest (gap G3).
+          policy: shadowPrep?.decision.policy ? { profile_id: shadowPrep.decision.policy.profile_id, tier: shadowPrep.decision.policy.tier } : null,
+          ...(shadowPrep?.policyDigest ? { policy_digest: shadowPrep.policyDigest } : {}),
           refs: null,
           coverage: computeCoverage(facts),
           analyzer_version: EVIDENCE_ANALYZER_VERSION,
@@ -255,6 +289,18 @@ export function withEvidence(
         };
         deps.openStore(join(deps.projectRoot, EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME)).append(record);
         recorded = true;
+
+        // Shadow entry: compare the decision made before the run with what the run produced.
+        if (shadowPrep && deps.shadow) {
+          try {
+            const outcome = deps.shadow.appendShadow(buildShadowEntry(shadowPrep, {
+              executionId: id, status, inputsDigest: pre.inputs.inputs_digest, now: deps.now(),
+            }));
+            if (outcome === "failed" || outcome === "full") logOnce(`shadow-${outcome}`, new Error(`shadow log ${outcome}`));
+          } catch (err) {
+            logOnce("shadow-write", err);
+          }
+        }
       } catch (err) {
         logOnce("record", err);
       }

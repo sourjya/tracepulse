@@ -43,7 +43,19 @@ export interface EvidenceIndex {
  * @returns A stable string key.
  */
 export function indexKeyOf(r: EvidenceRecord): string {
-  return [r.repo.worktree_id ?? "none", r.command.cwd_rel, r.command.normalized_key, r.scope.kind].join("|");
+  return indexKeyFor(r.repo, r.command, r.scope.kind);
+}
+
+/**
+ * Same key from the parts a fingerprint has (it carries repo and command but no scope yet).
+ *
+ * @param repo - Hashed repository identity.
+ * @param command - Normalized command.
+ * @param scopeKind - Scope kind; Phase 1 to 2 records always use `worktree`.
+ * @returns The key {@link indexKeyOf} would give a record with these parts.
+ */
+export function indexKeyFor(repo: EvidenceRecord["repo"], command: EvidenceRecord["command"], scopeKind = "worktree"): string {
+  return [repo.worktree_id ?? "none", command.cwd_rel, command.normalized_key, scopeKind].join("|");
 }
 
 /** Statuses that count against a pass when judging flakiness. `incomplete` is not a failure. */

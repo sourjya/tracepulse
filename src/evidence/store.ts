@@ -129,7 +129,7 @@ function verify(records: readonly EvidenceRecord[], start: string | null = null)
 }
 
 /** Ensure the directory exists (owner-only) and ignores itself in git. */
-function ensureDir(path: string): void {
+export function ensureDir(path: string): void {
   const dir = dirname(path);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const ignore = join(dir, ".gitignore");
