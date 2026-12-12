@@ -21,6 +21,7 @@
  */
 
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { decide, type Decision } from "@/evidence/decide.js";
 import type { Fingerprint, FingerprintInput } from "@/evidence/fingerprint.js";
@@ -51,6 +52,12 @@ export interface VerificationEvidenceDeps {
   now(): number;
   /** Diagnostic sink. */
   log(message: string): void;
+  /**
+   * Resolve symlinks (TRP-100). Containment is checked on real paths, because the
+   * fingerprint reads the real tree. Throws when the path does not exist. Defaults to
+   * `fs.realpathSync`.
+   */
+  realpath?(path: string): string;
 }
 
 /** Build a JSON text result. */
@@ -103,6 +110,18 @@ export async function handleGetVerificationEvidence(args: Record<string, unknown
   const base = deps.cwdBase ?? deps.projectRoot;
   const cwd = typeof args.cwd === "string" && args.cwd.length > 0 ? resolve(base, args.cwd) : base;
   if (!isInside(deps.projectRoot, cwd)) return refuse("cwd must be inside the project");
+  // TRP-100: the lexical check above misses a symlink inside the project that points
+  // outside it. Compare real paths too. A path that cannot be resolved is refused.
+  const real = deps.realpath ?? realpathSync;
+  let realCwd: string;
+  let realRoot: string;
+  try {
+    realCwd = real(cwd);
+    realRoot = real(deps.projectRoot);
+  } catch {
+    return refuse("cwd must be an existing directory inside the project");
+  }
+  if (!isInside(realRoot, realCwd)) return refuse("cwd must be inside the project");
 
   const declaredEnv = args.env && typeof args.env === "object" ? (args.env as Record<string, string>) : undefined;
   const inheritEnv = args.inherit_env === true;

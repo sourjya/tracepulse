@@ -56,6 +56,8 @@ function deps(over: Partial<VerificationEvidenceDeps> = {}, records: EvidenceRec
     openStore: () => ({ index: () => index }),
     now: () => NOW,
     log: () => {},
+    // Fake filesystem: ROOT does not exist on disk, so paths resolve to themselves (TRP-100).
+    realpath: (p: string) => p,
     ...over,
   } as VerificationEvidenceDeps & { fingerprint: ReturnType<typeof vi.fn> };
 }
@@ -128,6 +130,29 @@ describe("get_verification_evidence handler", () => {
     expect(d.fingerprint).not.toHaveBeenCalled();
     const abs = await handleGetVerificationEvidence({ command: "npx vitest run", cwd: "/etc" }, d);
     expect(abs.isError).toBe(true);
+  });
+
+  // TRP-100: containment was lexical. A symlink inside the project pointing outside passed the
+  // check, and the fingerprint (which resolves real paths) then read the outside tree.
+  it("BUG TRP-100: a cwd that resolves through a symlink to outside the project is refused", async () => {
+    const d = deps({ realpath: (p: string) => (p === "/work/project/link" ? "/etc" : p) });
+    const res = await handleGetVerificationEvidence({ command: "npx vitest run", cwd: "link" }, d);
+    expect(res.isError).toBe(true);
+    expect(d.fingerprint).not.toHaveBeenCalled();
+  });
+
+  it("BUG TRP-100: a symlinked project root is compared by its real path, so inside stays inside", async () => {
+    const real = (p: string): string => p.replace("/work/project", "/data/real-project");
+    const d = deps({ realpath: real });
+    await body(d, { command: "npx vitest run", cwd: "packages/api" });
+    expect(d.fingerprint).toHaveBeenCalled();
+  });
+
+  it("BUG TRP-100: a cwd that does not exist is refused (it cannot be resolved)", async () => {
+    const d = deps({ realpath: (p: string) => { if (p.endsWith("missing")) throw new Error("ENOENT"); return p; } });
+    const res = await handleGetVerificationEvidence({ command: "npx vitest run", cwd: "missing" }, d);
+    expect(res.isError).toBe(true);
+    expect(d.fingerprint).not.toHaveBeenCalled();
   });
 
   it("a cwd inside the project is accepted and resolved against the base", async () => {
