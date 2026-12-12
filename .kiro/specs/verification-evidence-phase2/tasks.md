@@ -26,10 +26,11 @@ the owner approves this spec and answers the design section 12 questions.
 - [x] D3. Whole-path overhead benchmark with shadow on (extends Experiment 2c, new bench file).
 
 ## Phase E: Benchmark and gate (gate: D done)
-- [ ] E1. Harness skeleton: repo templates, scenario runner, scorer with the two error types and the upper bound. Self-test: a deliberately broken `decide` must be caught.
-- [ ] E2. Scenario families F1 to F9, irrelevant change, policy change, analyzer change, storage failure, concurrency, nondeterminism, expiry (at least 20 each).
-- [ ] E3. Run, write method and results to `docs/research/experiments-index.md`.
-- [ ] E4. Security review (threat list in design section 9) and independent verification of any HIGH finding.
+- [x] E1. Harness skeleton: repo templates, scenario runner, scorer with the two error types and the upper bound. Self-test: a deliberately broken `decide` must be caught.
+- [x] E2. Scenario families F1 to F9, irrelevant change, policy change, analyzer change, storage failure, concurrency, nondeterminism, expiry (at least 20 each).
+- [x] E3. Run, write method and results to `docs/research/experiments-index.md`.
+- [x] E4. Security review (threat list in design section 9) and independent verification of any HIGH finding.
+  - Phase E note: harness in `tests/benchmarks/evidence-shadow/`; full run 730 decisions, 0 validity and 0 outcome misses, upper bound 0.43% (Experiment 4); security review `docs/audits/security/EVIDENCE-REUSE-REVIEW-2026-12-12.md` (no High findings; independent verification not run; S-2 ticketed as TRP-100). Known limits that need an owner decision before reuse: A-B-A during a run, forged self-consistent records, wrong hermetic claims.
 
 ## Phase F: Handoffs and docs
 - [ ] F1. Publish schema and fixtures to the policy layer; confirm their conformance run.
