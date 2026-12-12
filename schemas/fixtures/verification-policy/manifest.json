@@ -52,6 +52,11 @@
       "note": "profiles must be an array"
     },
     {
+      "file": "invalid-size-limit-plus-one.json",
+      "valid": false,
+      "note": "65,537 UTF-8 bytes is rejected as too large"
+    },
+    {
       "file": "invalid-unknown-category.json",
       "valid": false,
       "note": "unknown category name fails closed"
@@ -125,6 +130,11 @@
       "file": "valid-minor-newer.json",
       "valid": true,
       "note": "same MAJOR, newer MINOR is accepted"
+    },
+    {
+      "file": "valid-size-limit-exact.json",
+      "valid": true,
+      "note": "exactly 65,536 UTF-8 bytes (the limit) is accepted"
     }
   ]
 }

@@ -212,7 +212,7 @@ owner runs from each repo's own session and shares as shadow files (never source
   change set to force reuse.
 - Responses and shadow entries hold only enums, ids, digests, timestamps and booleans.
 - Any parse failure, oversize file or unknown field in the policy gives `policy_invalid`. The
-  loader caps file size (64 KB) and profile count (100).
+  loader caps file size (65,536 UTF-8 bytes; exactly that is accepted, one more is not) and profile count (100).
 - Threat check list for the security review: forged record file, forged policy, record from
   another worktree, clock moved back, huge store, malicious `cwd` (must resolve inside the
   project, same rule as `run_and_watch`), policy path symlink.
