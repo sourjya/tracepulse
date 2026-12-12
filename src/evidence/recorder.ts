@@ -1,0 +1,221 @@
+/**
+ * Evidence recorder: wraps the run_and_watch handler (TRP-92, REQ-1, REQ-6, ADR-005).
+ *
+ * Why a wrapper and not an edit to run-and-watch.ts: the plan forbids changing
+ * run_and_watch behaviour, and a wrapper can be switched off (`TRACEPULSE_EVIDENCE=off`)
+ * without touching the execution path. It also lets the fingerprint run BEFORE the
+ * command (inputs as the check saw them), which the generic telemetry middleware
+ * (`instrumentHandler`, runs after) cannot do.
+ *
+ * Contract:
+ * - JSON results gain exactly one field, `execution_id` (decision D1), and ONLY when a
+ *   record was actually written — an ID must always resolve to a record. Nothing else changes.
+ * - `isError` or non-JSON results are returned untouched and not recorded (nothing ran).
+ * - Any evidence failure is logged once per class and swallowed; the agent gets its
+ *   original result.
+ * - Records always go to the PROJECT's store (`<projectRoot>/.tracepulse/evidence/`,
+ *   decision D3), even when `cwd` points into another repo: TracePulse never creates
+ *   files in a repo it was not started in. Records carry the hashed worktree id, so the
+ *   store can still tell repos apart.
+ *
+ * Flow: id → pre-run fingerprint → handler → post-run content digest → derived status →
+ * store.append.
+ */
+
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { join, resolve } from "node:path";
+import type { Fingerprint, FingerprintInput } from "@/evidence/fingerprint.js";
+import { normalizeCommand } from "@/evidence/normalize-command.js";
+import { deriveStatus } from "@/evidence/status.js";
+import type { EvidenceRecord, EvidenceInputs } from "@/evidence/types.js";
+import { EVIDENCE_SCHEMA } from "@/evidence/types.js";
+import type { UnsignedRecord } from "@/evidence/store.js";
+import type { TestCounts } from "@/tools/test-counts.js";
+import { EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME, EVIDENCE_REJECTED_COMMAND_PATTERN, EVIDENCE_TOGGLE_ENV } from "@/constants/evidence.js";
+
+/** Minimal store surface the recorder needs. */
+export interface RecorderStore {
+  append(record: UnsignedRecord): EvidenceRecord;
+}
+
+/** Injected collaborators (production wiring lives in server.ts). */
+export interface RecorderDeps {
+  /** Pre-run fingerprint (computeFingerprint bound to real deps). */
+  fingerprint(input: FingerprintInput): Promise<Fingerprint>;
+  /** Post-run content digest of the worktree containing cwd. */
+  contentDigest(cwd: string): Promise<string | null>;
+  /** Open (or reuse) the store for a records.jsonl path. */
+  openStore(path: string): RecorderStore;
+  /** Clock (ms). */
+  now(): number;
+  /** UUID generator. */
+  newId(): string;
+  /** Environment for the on/off toggle. */
+  env: Record<string, string | undefined>;
+  /** TracePulse's project root — home of the evidence store. */
+  projectRoot: string;
+  /**
+   * Base for resolving a relative `cwd` arg. Must equal what run_and_watch uses
+   * (process.cwd()) so the fingerprint looks at the directory the command really runs in.
+   * Defaults to projectRoot.
+   */
+  cwdBase?: string;
+  /** TracePulse version for `producer`. */
+  version: string;
+  /** Journal session id, if any. */
+  sessionId: string | null;
+  /** Diagnostic sink (stderr in production). */
+  log(message: string): void;
+}
+
+/** The subset of run_and_watch's JSON body the record uses. */
+interface RunBody {
+  exit_code: number | null;
+  duration_ms?: number;
+  summary?: string;
+  error_count?: number;
+  errors?: Array<{ fingerprint?: unknown }>;
+  test_counts?: TestCounts;
+  [key: string]: unknown;
+}
+
+/** Parse the first text part as a JSON object, or null. */
+function parseBody(result: CallToolResult): RunBody | null {
+  const first = result.content?.[0] as { type?: string; text?: unknown } | undefined;
+  if (!first || first.type !== "text" || typeof first.text !== "string") return null;
+  try {
+    const v: unknown = JSON.parse(first.text);
+    if (typeof v !== "object" || v === null || Array.isArray(v) || !("exit_code" in v)) return null;
+    return v as RunBody;
+  } catch {
+    return null;
+  }
+}
+
+/** Fingerprint used when fingerprinting itself fails: everything null → unverifiable. */
+function fallbackFingerprint(input: FingerprintInput): Fingerprint {
+  const { secret_env_declared: secret, ...command } = normalizeCommand({
+    command: input.command, cwdRel: null, declaredEnv: input.declaredEnv, inheritEnv: input.inheritEnv,
+  });
+  const inputs: EvidenceInputs = {
+    content_digest: null, dependency_digest: null, lockfiles: {},
+    local_files: {}, local_files_digest: null,
+    toolchain: { node: process.version, python: null, binaries_digest: null }, environment_digest: null,
+    secret_env_names_present: [], platform: { os: process.platform, arch: process.arch }, inputs_digest: null,
+  };
+  return {
+    repo: { common_dir_id: null, worktree_id: null },
+    revision: { head: null, tree: null, dirty: null, tracked_diff_digest: null, untracked_digest: null },
+    command,
+    inputs,
+    unverifiable_inputs: true,
+    flags: secret ? ["secret_env_declared", "fingerprint_failed"] : ["fingerprint_failed"],
+    root: null,
+  };
+}
+
+/**
+ * Wrap a run_and_watch handler so each execution is recorded as evidence.
+ *
+ * @param handler - The original handler (unchanged).
+ * @param deps - Injected collaborators.
+ * @returns Handler with identical behaviour plus `execution_id` and a side-effect record.
+ */
+export function withEvidence(
+  handler: (args: Record<string, unknown>) => Promise<CallToolResult>,
+  deps: RecorderDeps,
+): (args: Record<string, unknown>) => Promise<CallToolResult> {
+  const loggedClasses = new Set<string>();
+  const logOnce = (cls: string, err: unknown): void => {
+    if (loggedClasses.has(cls)) return;
+    loggedClasses.add(cls);
+    deps.log(`[tracepulse] evidence: ${cls}: ${err instanceof Error ? err.message : String(err)}`);
+  };
+
+  return async (args: Record<string, unknown>): Promise<CallToolResult> => {
+    const id = deps.newId();
+    const command = typeof args.command === "string" ? args.command : "";
+    // Skip all evidence work for commands run_and_watch rejects before running anything
+    // (missing command, shell metacharacters): no fingerprint latency on a refusal.
+    const enabled = deps.env[EVIDENCE_TOGGLE_ENV] !== "off"
+      && command.trim().length > 0
+      && !EVIDENCE_REJECTED_COMMAND_PATTERN.test(command);
+    const cwdBase = deps.cwdBase ?? deps.projectRoot;
+    const cwd = typeof args.cwd === "string" ? resolve(cwdBase, args.cwd) : cwdBase;
+    const fpInput: FingerprintInput = {
+      cwd,
+      command,
+      declaredEnv: args.env as Record<string, string> | undefined,
+      inheritEnv: args.inherit_env === true,
+    };
+
+    // Pre-run fingerprint: inputs as the check is about to see them.
+    let pre: Fingerprint | null = null;
+    let fingerprintMs = 0;
+    if (enabled) {
+      const t0 = deps.now();
+      try {
+        pre = await deps.fingerprint(fpInput);
+      } catch (err) {
+        logOnce("fingerprint", err);
+        pre = fallbackFingerprint(fpInput);
+      }
+      fingerprintMs = deps.now() - t0;
+    }
+
+    const startedAt = deps.now();
+    const result = await handler(args);
+    const finishedAt = deps.now();
+
+    if (result.isError) return result;
+    const body = parseBody(result);
+    if (!body) return result;
+
+    let recorded = false;
+    if (enabled && pre) {
+      try {
+        const flags = [...pre.flags];
+        if (pre.inputs.content_digest !== null) {
+          let post: string | null = null;
+          try { post = await deps.contentDigest(cwd); } catch (err) { logOnce("post-digest", err); }
+          if (post !== pre.inputs.content_digest) flags.push("inputs_mutated_during_run");
+        }
+        const record: UnsignedRecord = {
+          schema: EVIDENCE_SCHEMA,
+          execution_id: id,
+          origin: "local",
+          producer: { tool: "run_and_watch", tracepulse_version: deps.version, session_id: deps.sessionId },
+          repo: pre.repo,
+          revision: pre.revision,
+          command: pre.command,
+          scope: { kind: "worktree", paths: [] },
+          inputs: pre.inputs,
+          unverifiable_inputs: pre.unverifiable_inputs,
+          external_state: { class: "unknown", source: "default", flags },
+          result: {
+            status: deriveStatus({ exit_code: body.exit_code, summary: body.summary, test_counts: body.test_counts ?? null }, pre.command.argv),
+            exit_code: body.exit_code,
+            test_counts: body.test_counts ?? null,
+            error_count: typeof body.error_count === "number" ? body.error_count : 0,
+            // Fingerprints only (no messages): run_and_watch returns at most 10 errors.
+            error_fingerprints: (body.errors ?? []).map((e) => e.fingerprint).filter((f): f is string => typeof f === "string"),
+            started_at: new Date(startedAt).toISOString(),
+            finished_at: new Date(finishedAt).toISOString(),
+            duration_ms: typeof body.duration_ms === "number" ? body.duration_ms : finishedAt - startedAt,
+          },
+          timing: { fingerprint_ms: fingerprintMs },
+          policy: null,
+          refs: null,
+        };
+        deps.openStore(join(deps.projectRoot, EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME)).append(record);
+        recorded = true;
+      } catch (err) {
+        logOnce("record", err);
+      }
+    }
+
+    if (!recorded) return result;
+    const [first, ...rest] = result.content;
+    return { ...result, content: [{ ...(first as object), type: "text", text: JSON.stringify({ ...body, execution_id: id }) }, ...rest] as CallToolResult["content"] };
+  };
+}
