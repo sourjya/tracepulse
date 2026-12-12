@@ -100,6 +100,38 @@ Adds child-binary stat/realpath and `.env*` listing.
 not repo size. Re-measure on a heavily dirty worktree and on a large monorepo before
 Phase 2 relies on the number. Untracked files > 16 MB hash by size+mtime (bounded cost).
 
+
+---
+
+## Experiment 2c: Whole-Path Evidence Recording Overhead (TRP-95)
+
+**File:** `tests/benchmarks/evidence-recording-overhead.bench.test.ts`
+**What it measures:** the SAME fast handler timed with and without the evidence wrapper, so
+the difference is the whole recording path: pre-run fingerprint, post-run content check,
+coverage manifest, redaction and hashing, append, and the first-run store open (retention
+prune and chain read). Experiment 2b timed only the fingerprint.
+**Budget:** 300 ms added per run at p95 (NFR-1). The test asserts only a 3 s ceiling.
+**Method:** temp git repos built per scenario, 15 timed runs each (handler off, then on),
+store cached per path as in the server, RSS growth read before and after. No process is
+spawned, so the command's own run time is excluded on purpose.
+
+### Results (2026-12-12, WSL2, 15 runs per scenario, host memory tight, ~2.5 GB available)
+| Scenario | Added p50 | Added p95 | First run (store open) | RSS growth |
+|---|---|---|---|---|
+| clean tree (50 tracked files) | 48 ms | 58 ms | 52 ms | 8.8 MB |
+| dirty tree (20 modified) | 45 ms | 56 ms | 48 ms | 0.9 MB |
+| 500 untracked files | 56 ms | 60 ms | 59 ms | 2.6 MB |
+| one file over the large limit | 44 ms | 53 ms | 47 ms | 0.5 MB |
+| store with 10 000 records | 51 ms | 54 ms | **1 629 ms** | **136 MB** |
+
+**Finding:** steady-state overhead is about 45 to 60 ms and inside the budget. Opening a
+store that holds the 10 000-record cap costs about 1.6 s and 136 MB once per process, on the
+first `run_and_watch` after startup. That is over the 300 ms budget. Filed as a follow-up
+(TRP-96): read the file lazily or stream the retention pass. Not fixed here (out of scope).
+**Traps:** the "off" arm uses a handler that returns at once, so "added" equals the full
+wrapped time. Run the file detached with output to a log: a foreground run was stopped
+once while host memory was tight.
+
 ---
 
 ## Experiment 3: Token Savings Simulation (PLANNED)

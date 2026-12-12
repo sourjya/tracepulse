@@ -17,11 +17,13 @@ because it changes the record schema (bump `schema_version`).
   Test: recorder unit test with a mutation during the run.
 - [x] **5. Wire into recorder.** Test: `tests/integration/evidence/run-and-watch-evidence.test.ts`
   gets new assertions in a new file, not edits to existing tests.
-- [ ] **6. Mutation suite additions.** Real-git cases for F1 to F9 from the review that can be
+- [x] **6. Mutation suite additions.** Real-git cases for F1 to F9 from the review that can be
   observed now; the rest recorded as `unobservable`.
-- [ ] **7. Overhead benchmark.** Whole recording path, on and off (review section 6).
+- [x] **7. Overhead benchmark.** Whole recording path, on and off (review section 6).
   Record in `docs/research/experiments-index.md`. Budget 300 ms added per run.
-- [ ] **8. Docs.** Roadmap, changelog, plan doc.
-- [ ] **9. Security checkpoint.** Extend the privacy test: coverage fields hold no paths or values.
+- [x] **8. Docs.** Roadmap, changelog, plan doc.
+- [x] **9. Security checkpoint.** Extend the privacy test: coverage fields hold no paths or values.
 
 Note 2026-12-12: tasks 2 to 5 built test-first on `feat/trp-95-coverage-manifest`. The `observations` field on the fingerprint (untracked_unobserved, submodules, env_file_present) was added in task 4 as the design (section 7) requires. Existing tests untouched; new tests are in `types-v2`, `coverage`, `fingerprint-observations` and `recorder-v2`.
+
+Note: tasks 6 to 9 done on `feat/trp-95-mutations-bench`. Task 6 tests live in `tests/integration/evidence/coverage-mutations.test.ts`; `buildCoverageFacts` is now exported from the recorder for it. Task 7 found a first-run store-open cost at 10 000 records (follow-up TRP-96).
