@@ -79,6 +79,20 @@ describe("computeRevision (B1)", () => {
     expect(a.revision.untracked_digest).not.toBe(b.revision.untracked_digest);
   });
 
+  // TRP-93: an unreadable untracked file used to hash to a fixed placeholder and stay "verifiable".
+  it("TRP-93: an unreadable untracked file makes the revision unverifiable", async () => {
+    const deps = fakeDeps({ git: { "ls-files -o --exclude-standard -z": "locked.ts\0" }, files: { [`${ROOT}/locked.ts`]: "secret" } });
+    deps.readFile = () => null; // stat succeeds, read fails (e.g. permission denied)
+    const r = await computeRevision(ROOT, deps);
+    expect(r.unverifiable).toBe(true);
+  });
+
+  it("TRP-93: readable untracked files stay verifiable", async () => {
+    const deps = fakeDeps({ git: { "ls-files -o --exclude-standard -z": "ok.ts\0" }, files: { [`${ROOT}/ok.ts`]: "fine" } });
+    const r = await computeRevision(ROOT, deps);
+    expect(r.unverifiable).toBe(false);
+  });
+
   it("excludes TracePulse's own .tracepulse/ files from the untracked digest", async () => {
     const plain = fakeDeps({ git: { "ls-files -o --exclude-standard -z": "b.ts\0" }, files: { [`${ROOT}/b.ts`]: "1" } });
     const withTp = fakeDeps({

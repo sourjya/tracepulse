@@ -151,6 +151,9 @@ export async function computeRevision(cwd: string, deps: FingerprintDeps): Promi
 
     let untrackedDigest: string | null = null;
     let large = false;
+    // TRP-93: a file git lists but we cannot stat or read is not observed, so the revision
+    // cannot be called verifiable (a fixed placeholder would hide content changes).
+    let unobserved = false;
     let untrackedCount = 0;
     if (untrackedRaw) {
       // TracePulse's own state files are excluded: they change on every run (see constant).
@@ -163,12 +166,14 @@ export async function computeRevision(cwd: string, deps: FingerprintDeps): Promi
         const abs = join(root, p);
         const st = deps.stat(abs);
         if (!st) {
+          unobserved = true;
           parts.push(`${p}\0missing`);
         } else if (st.size > EVIDENCE_LARGE_FILE_BYTES) {
           large = true;
           parts.push(`${p}\0size:${st.size}:mtime:${st.mtimeMs}`);
         } else {
           const content = deps.readFile(abs);
+          if (!content) unobserved = true;
           parts.push(content ? `${p}\0${sha256Hex(content)}` : `${p}\0unreadable`);
         }
       }
@@ -182,7 +187,7 @@ export async function computeRevision(cwd: string, deps: FingerprintDeps): Promi
       root,
       repo: { common_dir_id: commonAbs ? sha256Hex(commonAbs) : null, worktree_id: sha256Hex(root) },
       revision,
-      unverifiable: !head || !tree || !trackedDigest || !untrackedDigest,
+      unverifiable: !head || !tree || !trackedDigest || !untrackedDigest || unobserved,
       large_untracked: large,
     };
   } catch {
