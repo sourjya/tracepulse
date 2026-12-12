@@ -1,0 +1,25 @@
+# Tasks: Verification Evidence Phase 1.5
+
+Rule: test first (see it fail), then code. No existing test is edited. `run_and_watch`
+behavior and result shape do not change. Needs design review by the operator before task 1
+because it changes the record schema (bump `schema_version`).
+
+- [ ] **1. Design + ADR-006.** Record schema v2 (`coverage`, `analyzer_version`, `stable`,
+  `eligibility_hint`), migration rule: readers treat v1 records as `not_eligible`.
+  Deliverable: `design.md`, `docs/decisions/ADR-006-evidence-coverage-manifest.md`.
+- [ ] **2. Types.** Extend `src/evidence/types.ts`; constant `EVIDENCE_ANALYZER_VERSION = 1`
+  in `src/constants/evidence.ts`. Test: `tests/unit/evidence/types.test.ts`.
+- [ ] **3. Coverage computation.** Pure function `computeCoverage(fingerprint parts)` in
+  `src/evidence/coverage.ts`. Tests: `tests/unit/evidence/coverage.test.ts`. Cases: large
+  file gives `metadata_only`; `.env` gives `metadata_only`; no installed-dependency hash gives
+  `unobservable`; secrets declared gives `not_eligible` hint.
+- [ ] **4. Stable flag.** Store the existing pre/post content comparison in the record.
+  Test: recorder unit test with a mutation during the run.
+- [ ] **5. Wire into recorder.** Test: `tests/integration/evidence/run-and-watch-evidence.test.ts`
+  gets new assertions in a new file, not edits to existing tests.
+- [ ] **6. Mutation suite additions.** Real-git cases for F1 to F9 from the review that can be
+  observed now; the rest recorded as `unobservable`.
+- [ ] **7. Overhead benchmark.** Whole recording path, on and off (review section 6).
+  Record in `docs/research/experiments-index.md`. Budget 300 ms added per run.
+- [ ] **8. Docs.** Roadmap, changelog, plan doc.
+- [ ] **9. Security checkpoint.** Extend the privacy test: coverage fields hold no paths or values.
