@@ -9,6 +9,19 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+---
+
+## [0.11.0] - 2026-12-12
+
+### Behavior changes (read before upgrading)
+- **Verification policy schema 1.1.** A policy that lists a category in `allow_absent` without
+  also listing it in `required_exact` is now rejected (`policy_invalid`), so every command falls
+  back to `fresh_required`. Fix such a file by adding the category to `required_exact` or
+  removing it from `allow_absent`. Files declaring `schema_version` `1.0` are read with the 1.1
+  rules. The policy layer's independent checker agrees on all 31 published fixtures.
+- **`get_verification_evidence` refuses a `cwd` that does not exist** or that resolves through
+  a symlink to outside the project.
+
 ### Changed
 - **TRP-97:** verification policy schema 1.1, from the policy layer's conformance review. `allow_absent` must now be a subset of `required_exact` (a tightening: such files are rejected, and fixture `valid-allow-absent.json` flips to invalid). The published JSON Schema now carries `uniqueItems` on category lists and pins `schema_version` to MAJOR 1. New fixtures for a stronger origin than the tier needs. 31 fixtures in total.
 
