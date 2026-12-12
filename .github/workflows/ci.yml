@@ -1,5 +1,19 @@
 name: CI
-on: [push, pull_request]
+# TRP-91: one run per PR update, none for docs-only changes.
+# - push runs only on main (post-merge check of the squash commit is kept)
+# - pull_request covers every feature-branch push, so branch pushes no longer run twice
+# - docs/markdown-only changes skip CI; the local pre-push gate still runs lint/build/tests
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+# Cancel a superseded run when a PR gets a newer push. Runs on main are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   lint:
     runs-on: ubuntu-latest
