@@ -188,9 +188,14 @@ The PR body is not edited in this review.
 6. Run the extended benchmark. Report both error measures.
 7. Only then ask the operator whether to enable reuse.
 
-## 11. Open decisions for the operator
+## 11. Operator decisions (2026-12-12)
 
-1. Approve the `readOnlyHint` change (section 7).
-2. Approve editing the public PR #22 body (section 8).
-3. Approve Phase 1.5 (coverage manifest and analyzer version) before Phase 2.
-4. Accept `not_eligible` for any record that uses metadata-only, ignored, or secret inputs.
+All four approved as recommended.
+
+1. `readOnlyHint` on `run_and_watch` changes to `false` (section 7). Own ticket, test first.
+2. The internal ticket URL is removed from the PR #22 body (section 8).
+3. Phase 1.5 (coverage manifest and analyzer version) comes before Phase 2.
+4. Metadata-only, ignored and secret-dependent records are `not_eligible`.
+
+Reuse stays off. Enabling it still needs a passed safety gate and a separate operator approval.
+Defect F3 is tracked as TRP-93.
