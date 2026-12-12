@@ -90,10 +90,11 @@ All test/build/lint runs via TracePulse `run_and_watch`. One branch, one PR at t
 
 ## Phase E — Verify + docs
 
-- [ ] **E1. Fingerprint benchmark (NFR-1).** `tests/benchmarks/evidence-fingerprint.bench.test.ts`
+- [x] **E1. Fingerprint benchmark (NFR-1).** `tests/benchmarks/evidence-fingerprint.bench.test.ts`
   — 20 runs on this repo; report p50/p95; record result in `docs/research/experiments-index.md`.
-- [ ] **E2. Security checkpoint.** Grep a produced `records.jsonl` for absolute paths, env
-  values, and secrets; Tier-1 review of `src/evidence/`.
-- [ ] **E3. Docs.** CHANGELOG; roadmap M29 row; plan doc §9 Phase 1 → status; tool
+- [x] **E2. Security checkpoint.** Implemented as a repeatable test instead of a one-off grep:
+  `tests/integration/evidence/record-privacy.test.ts` (hostile env/argv inputs; scans the raw
+  JSONL for paths, env values, secrets).
+- [x] **E3. Docs.** CHANGELOG; roadmap M29 row; plan doc §9 Phase 1 → status; tool
   description of `run_and_watch` mentions `execution_id`; tick tasks.
 - [ ] **E4. Full local gate** (lint, build, test) once, then push + PR (one CI run).

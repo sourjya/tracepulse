@@ -72,6 +72,28 @@ npx vitest run tests/perf/benchmark.test.ts
 
 ---
 
+## Experiment 2b: Verification Evidence Fingerprint Cost (TRP-92)
+
+**File:** `tests/benchmarks/evidence-fingerprint.bench.test.ts`
+**What it measures:** wall time of one pre-run `computeFingerprint` plus one post-run
+`computeContentDigest` — the overhead every `run_and_watch` now pays to record evidence
+(git rev-parse ×4, `git diff HEAD --binary`, `git ls-files -o`, lockfile hashing).
+**Budget:** p95 < 300 ms on this repo (NFR-1). The test asserts only a 3 s regression
+ceiling so slow CI hosts do not flake; the budget is read from the printed line.
+
+### Results (2026-12-12, WSL2, this repo, near-clean worktree, 20 runs)
+| Metric | Result |
+|--------|--------|
+| p50 | 50.5 ms |
+| p95 | 59.5 ms |
+| max | 70.9 ms |
+
+**Method notes / traps:** cost scales with the size of the dirty diff and untracked files,
+not repo size. Re-measure on a heavily dirty worktree and on a large monorepo before
+Phase 2 relies on the number. Untracked files > 16 MB hash by size+mtime (bounded cost).
+
+---
+
 ## Experiment 3: Token Savings Simulation (PLANNED)
 
 **Status:** Designed, not yet built

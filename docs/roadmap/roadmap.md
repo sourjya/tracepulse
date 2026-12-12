@@ -38,6 +38,7 @@ v0.9.31 (alpha - 45 MCP tools, 25 parsers, 1380 tests)
 | M26: Intelligent Feedback | Deep Research + Feedback | v1.1 | 🔲 Spec ready |
 | M27: Effectiveness Telemetry | Field Usage + ROI | v1.1 | 🟡 In Progress (D1+D4+D16 shipped) |
 | M28: Safe Agent Command Execution | Security — v0.9.31 Threat Model | v0.9.31+ | 🟡 Phase A build-ready (reviewed); Phase B gated on B-0 |
+| M29: Verification Evidence (record → decide → reuse) | [Plan](../research/verification-evidence-reuse.md) · [ADR-005](../decisions/ADR-005-verification-evidence-store.md) · TRP-90/TRP-92 | v1.1 | 🟡 Phase 1 (record, shadow mode) built — TRP-92; Phase 2 gated on owner review |
 
 ## Reviews
 
@@ -494,6 +495,7 @@ See `docs/ideas/log-ingestion-flexibility.md` for full technical designs.
 | ADR | Decision | Date |
 |-----|----------|------|
 | [ADR-001](../decisions/ADR-001-tech-stack.md) | Tech Stack & Architecture | 2026-04-27 |
+| [ADR-005](../decisions/ADR-005-verification-evidence-store.md) | Verification evidence store — record every run_and_watch, decide later (M29) | 2026-12-12 |
 
 ## Feedback Log
 
