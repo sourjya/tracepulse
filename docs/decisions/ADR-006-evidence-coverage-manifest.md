@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | Proposed (awaiting operator approval) |
+| **Status** | Accepted (operator, 2026-12-12) |
 | **Date** | 2026-12-12 |
 | **Decision Makers** | Maintainers (TRP-95) |
 | **Ticket** | TRP-95 |
@@ -67,3 +67,10 @@ A later reader cannot tell any of this from the digest alone, so it cannot decid
   never read or stored, as before.
 - The hint cannot loosen any rule. A record marked `needs_policy` is still not reusable
   without a policy and a passed safety gate plus operator approval.
+
+## Operator answers to the open questions (2026-12-12), all as recommended
+
+1. The non-disqualified hint is named `needs_policy`.
+2. Any `.gitmodules` file disqualifies a record for now.
+3. `skip-worktree` and `assume-unchanged` detection (`git ls-files -v`) is added only after the benchmark measures its cost. Until then it is a documented gap.
+4. Hashing binaries by content (to make `toolchain` exact) is a separate ticket after the Phase 1.5 benchmark.

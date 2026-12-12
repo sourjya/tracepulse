@@ -2,7 +2,7 @@
 
 **Ticket:** TRP-95 · **ADR:** ADR-006 · **Proposal:** `proposal.md` · **Tasks:** `tasks.md`
 **Review it comes from:** `docs/research/verification-evidence-phase2-safety-review.md`
-**Status:** draft for operator review. No code until approved.
+**Status:** approved 2026-12-12. Open questions in section 10 answered as recommended.
 
 ## 1. Goal and limits
 
