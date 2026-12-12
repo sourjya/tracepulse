@@ -2,7 +2,7 @@
 
 ## Current Version
 
-v0.10.0 (alpha - 46 MCP tools, 25 parsers, 1873 tests)
+v0.11.0 (alpha - 46 MCP tools, 25 parsers, 1885 tests)
 
 ## Milestones
 
