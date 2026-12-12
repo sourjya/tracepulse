@@ -253,8 +253,8 @@ Conservative defaults:
 
 `run_and_watch` keeps its contract. Phase 1 records evidence *around* it, via the
 telemetry wrapper, with no change to behaviour. One additive response field,
-`execution_id`, is proposed for Phase 1 and needs explicit approval before it ships
-because it changes the tool's output shape.
+`execution_id`, ships in Phase 1 (approved 2026-12-12, decision D1). It is the
+only change to the tool's output shape.
 
 ### 6.2 New read-only tool: `get_verification_evidence` (Phase 2)
 
@@ -336,7 +336,7 @@ external at decision time.
 | Timeout or crash recorded as pass | False green | Status derived; `timed_out`/`errored` never reusable |
 | Local evidence presented as CI or review | Governance bypass | R2 origin rule; `result_origin` label; CI import requires SHA match |
 | Agent forges or edits records | False green | Hash chain; Phase 4 HMAC with key outside the worktree (`~/.config/tracepulse/`); mismatch → `unverifiable` |
-| Cross-worktree contamination | Wrong inputs | Worktree id + full content digest; shared store keyed by common dir, never by path |
+| Cross-worktree contamination | Wrong inputs | Worktree id + full content digest; shared store keyed by repo id (hash of git common dir), never by worktree path |
 | Secrets in evidence | Leak | Store only redacted summaries, env names for secret-shaped vars, digests of non-secret env only |
 | Evidence store exposed over REST | Recon / leak | No REST until TRP-63 default-deny; read-only; no raw output |
 | Reuse path becomes a skip button | Governance bypass | Reuse only through explicit tools; `run_and_watch` unchanged; policy required; every reuse journaled |
@@ -363,7 +363,7 @@ start of Phase 1.
 | **1 Record** | `src/evidence/` module: `fingerprint.ts` (git + deps + toolchain + env digests), `evidence-store.ts` (append-only JSONL, hash chain, retention), `status.ts` (derived status). Recording wired in the telemetry wrapper around `run_and_watch` and `verify_build` steps. `verification` journal entry type. Optional additive `execution_id` field (needs approval). | none to existing outputs (except the optional field) | Unit + golden tests for every digest component; mutation suite (§10.2) 100 % invalidation; p95 fingerprint < 300 ms on this repo |
 | **2 Shadow decide** | `get_verification_evidence` read-only tool; policy file loader; validity model R1–R10; shadow mode: on every `run_and_watch`, compute what the decision *would* have been, then compare with the fresh outcome | new read-only tool | ≥ 500 shadow decisions across ≥ 3 repos, **0 incorrect reuse**, lookup p95 < 200 ms |
 | **3 Opt-in reuse** | `verify_or_reuse` composite; `result_origin` labelling; `force_fresh`; per-profile `reuse: exact` switch, default off | new opt-in tool | 2 weeks in use with 0 incorrect reuse found by periodic forced re-run sampling (10 % of reuses re-executed) |
-| **4 Share + import** | Shared store at `<git-common-dir>/tracepulse-evidence/` for cross-worktree reuse; HMAC integrity; GitHub Actions importer; REST read endpoint (after TRP-63) | read endpoint | Same correctness gate; security review (Tier 2 SRR) |
+| **4 Share + import** | Shared store at `~/.local/state/tracepulse/<repo-id>/evidence/` for cross-worktree reuse (decision D3); HMAC integrity; GitHub Actions importer; REST read endpoint (after TRP-63) | read endpoint | Same correctness gate; security review (Tier 2 SRR) |
 | **5 Scope-aware** | Per-package content digests; change-impact hints narrow scope; dependency-aware invalidation | reuse across unrelated edits | Research spike first; must re-pass the Phase 2 shadow gate at the new granularity |
 
 ---
@@ -436,12 +436,11 @@ The journal is truncated on startup, so these entries are also rolled up into
 
 ---
 
-## 12. Open questions
+## 12. Decisions (2026-12-12, owner)
 
-1. Is the additive `execution_id` field on `run_and_watch` acceptable in Phase 1,
-   or should IDs only be visible through the new tool?
-2. Policy file location and schema owner: TracePulse reads it, the policy layer
-   writes it. Confirm the policy layer will publish a JSON schema.
-3. Shared cross-worktree store (Phase 4) writes inside the git common dir. Confirm
-   that is acceptable, versus `~/.local/state/tracepulse/<repo-id>/`.
-4. Default `max_age`: 24 h proposed. Shorter for nightly-dependency repos?
+| # | Question | Decision | Why |
+|---|---|---|---|
+| D1 | Additive `execution_id` on `run_and_watch`? | **Yes**, Phase 1. | Lets an agent cite the exact run. Additive field only. |
+| D2 | Who owns the policy-file schema? | **TracePulse owns the schema; the policy layer owns the content.** TracePulse publishes a versioned JSON Schema (`schemas/verification-policy.v1.json`) and rejects files that fail it (→ `fresh_required`). The policy layer writes profiles that conform. | The reader that enforces safety must define and validate what it accepts. The schema ships with the code that enforces it, so they never drift. A public tool cannot depend on a private schema. |
+| D3 | Where does evidence live? | **Phases 1–3:** `<worktree>/.tracepulse/evidence/` (the project's existing `.tracepulse/`, already gitignored). **Phase 4 (cross-worktree):** `~/.local/state/tracepulse/<repo-id>/evidence/`, HMAC key in `~/.config/tracepulse/`. | `.tracepulse/` is per worktree, because TracePulse writes it relative to its own working directory. Each worktree therefore has its own store. Sharing between worktrees needs one place outside them all. A user-level folder survives `git worktree remove` and is never inside a git directory. |
+| D4 | Default `max_age`? | **24 h.** Hard ceiling 7 d. Revisit with shadow-mode data. | Conservative start. The benchmark (§10.3) shows whether shorter is needed. |
