@@ -9,6 +9,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed
+- **TRP-100 / BUG-023:** `get_verification_evidence` now checks that `cwd` is inside the project by real path, not only lexically. A symlink inside the project that points outside is refused, and so is a `cwd` that does not exist.
+
 ---
 
 ## [0.10.0] - 2026-12-12
