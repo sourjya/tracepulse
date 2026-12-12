@@ -1,0 +1,38 @@
+# Tasks: Verification Evidence Phase 2
+
+Ticket TRP-97. Rules: test first (see it fail), then code; no existing test edited;
+`run_and_watch` behavior and result shape unchanged; reuse stays off. No task starts before
+the owner approves this spec and answers the design section 12 questions.
+
+## Phase A: Policy (gate: schema fixtures agreed with the policy layer)
+- [ ] A1. JSON Schema `schemas/verification-policy.schema.json` plus fixtures (valid, invalid, unknown major, oversize). Test: `tests/unit/evidence/policy.test.ts`.
+- [ ] A2. `src/evidence/policy.ts` parse and validate; closed reason codes in `src/constants/evidence.ts`. Tests as above.
+- [ ] A3. `src/evidence/policy-source.ts`: locate file, tracked and clean check against HEAD. Real-git test `tests/integration/evidence/policy-source.test.ts` (untracked, modified, staged, symlink, oversize).
+
+## Phase B: Index and decision (gate: A done)
+- [ ] B1. Optional `policy_digest` on records (open question 5). Test in `types-v2`-style new file.
+- [ ] B2. `src/evidence/index.ts` in-memory index, flake flag, 50 per key; store open returns index data. Tests incl. 10 000-record lookup under 200 ms.
+- [ ] B3. `src/evidence/decide.ts`, one test per rule 1 to 19 plus a rule-order test and an exception-to-`fresh_required` test: `tests/unit/evidence/decide.test.ts`.
+- [ ] B4. Property test: for random records and mutations, `valid_reusable` never appears when any required category differs.
+
+## Phase C: Tool (gate: B done)
+- [ ] C1. `src/tools/get-verification-evidence.ts` and registration with the read-only annotations. Tests: no spawn, no write (spy on fs and child_process), path-escape rejection, privacy scan.
+- [ ] C2. Annotation test and tool description; add to the gateway cluster inventory test only by a new test file.
+- [ ] C3. `impact_hint` accepted and ignored (`hint_used: false`). Test.
+
+## Phase D: Shadow mode (gate: C done)
+- [ ] D1. `src/evidence/shadow.ts` and the recorder hook behind `TRACEPULSE_EVIDENCE_SHADOW=on`. Tests: verdicts, failure isolation, result unchanged.
+- [ ] D2. Telemetry `verification` section and `verification.decision` event. Test.
+- [ ] D3. Whole-path overhead benchmark with shadow on (extends Experiment 2c, new bench file).
+
+## Phase E: Benchmark and gate (gate: D done)
+- [ ] E1. Harness skeleton: repo templates, scenario runner, scorer with the two error types and the upper bound. Self-test: a deliberately broken `decide` must be caught.
+- [ ] E2. Scenario families F1 to F9, irrelevant change, policy change, analyzer change, storage failure, concurrency, nondeterminism, expiry (at least 20 each).
+- [ ] E3. Run, write method and results to `docs/research/experiments-index.md`.
+- [ ] E4. Security review (threat list in design section 9) and independent verification of any HIGH finding.
+
+## Phase F: Handoffs and docs
+- [ ] F1. Publish schema and fixtures to the policy layer; confirm their conformance run.
+- [ ] F2. Receipt summary mapping and event schema to the ticket system, Agent Usage and Rails Profiler.
+- [ ] F3. Roadmap, changelog, plan doc, README tool list (tool count changes).
+- [ ] F4. Owner decision on enabling Phase 3. This is the end of Phase 2.
