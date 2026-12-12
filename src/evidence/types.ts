@@ -174,6 +174,8 @@ export interface EvidenceRecord {
   readonly eligibility_hint?: EligibilityHint;
   /** v2: fixed reason codes behind the hint (no free text). */
   readonly hint_reasons?: string[];
+  /** v2, optional: sha256 of the policy file loaded when this record was written (design rule 16). Null or absent when none. */
+  readonly policy_digest?: string | null;
   /** Hash chain: record_hash = sha256(canonical record without integrity). */
   readonly integrity: { readonly prev_record_hash: string | null; readonly record_hash: string; readonly hmac: null };
 }
@@ -200,6 +202,8 @@ function hasValidV2Fields(value: Record<string, unknown>): boolean {
   if (value.eligibility_hint !== "not_eligible" && value.eligibility_hint !== "needs_policy") return false;
   const reasons = value.hint_reasons;
   if (!Array.isArray(reasons) || !reasons.every((r) => typeof r === "string" && EVIDENCE_HINT_REASONS.includes(r))) return false;
+  const pd = value.policy_digest;
+  if (pd !== undefined && pd !== null && !(typeof pd === "string" && /^[0-9a-f]{64}$/.test(pd))) return false;
   return true;
 }
 

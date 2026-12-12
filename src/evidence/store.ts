@@ -36,6 +36,7 @@ import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256Hex } from "@/evidence/canonical.js";
 import { type EvidenceRecord, isEvidenceRecord } from "@/evidence/types.js";
+import { createEvidenceIndex, type EvidenceIndex } from "@/evidence/index.js";
 import { EVIDENCE_MAX_AGE_MS, EVIDENCE_MAX_RECORDS, EVIDENCE_PRUNE_AGE_SLACK_MS, EVIDENCE_PRUNE_COUNT_SLACK_RATIO } from "@/constants/evidence.js";
 
 /** A record before the store signs it. */
@@ -59,6 +60,8 @@ export interface EvidenceStore {
   append(record: UnsignedRecord): EvidenceRecord;
   /** Read and verify all records. Missing file → empty, ok. */
   readAll(): EvidenceReadResult;
+  /** In-memory index of the newest records per command key (TRP-97). Built at open, updated on append. */
+  index(): EvidenceIndex;
 }
 
 /** Options (injectable for tests). */
@@ -171,6 +174,7 @@ export function createEvidenceStore(path: string, opts: EvidenceStoreOptions = {
     || records.some((r) => Date.parse(r.result.finished_at) < cutoff - EVIDENCE_PRUNE_AGE_SLACK_MS);
   const oldTip = records.length > 0 ? records[records.length - 1].integrity.record_hash : null;
   let tip: string | null = oldTip;
+  let pruned = false;
 
   // Never launder a broken chain: only prune a file that verifies end to end.
   if (needsPrune && kept.length !== records.length && verify(records) === null) {
@@ -199,6 +203,7 @@ export function createEvidenceStore(path: string, opts: EvidenceStoreOptions = {
     if (commit) {
       renameSync(tmp, path);
       tip = newTip;
+      pruned = true;
     } else {
       try { unlinkSync(tmp); } catch { /* best-effort cleanup */ }
       const latest = parse(path).records;
@@ -206,14 +211,21 @@ export function createEvidenceStore(path: string, opts: EvidenceStoreOptions = {
     }
   }
 
+  // Index what is on disk now (TRP-97): the pruned set when a prune committed, else all records read.
+  const evidenceIndex = createEvidenceIndex();
+  for (const r of pruned ? kept : records) evidenceIndex.add(r);
+
   return {
     append(record: UnsignedRecord): EvidenceRecord {
       const signed = sign(record, tip);
       ensureDir(path);
       appendFileSync(path, `${JSON.stringify(signed)}\n`, { mode: 0o600 });
       tip = signed.integrity.record_hash;
+      evidenceIndex.add(signed);
       return signed;
     },
+
+    index: () => evidenceIndex,
 
     readAll(): EvidenceReadResult {
       const parsed = parse(path);

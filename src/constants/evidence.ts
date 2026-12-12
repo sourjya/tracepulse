@@ -82,10 +82,16 @@ export const EVIDENCE_DECISION_REASONS: readonly string[] = [
   "no_record", "schema_v1", "analyzer_changed", "origin_insufficient", "last_not_passed",
   "capture_incomplete", "unverifiable_record",
   "content_changed", "lockfile_changed", "toolchain_changed", "env_changed", "platform_changed",
-  "policy_changed", "expired", "flaky", "inputs_identical", "internal_error", "tier_never_reuses",
+  "policy_changed", "expired", "clock_skew", "flaky", "inputs_identical", "internal_error", "tier_never_reuses",
   // Hint reasons (Phase 1.5) may also explain a `not_eligible` decision.
   ...EVIDENCE_HINT_REASONS,
 ];
+
+/** Evidence index: newest records kept per command key (design section 5, NFR-3). */
+export const EVIDENCE_INDEX_PER_KEY = 50;
+
+/** Evidence index: most command keys kept; the least recently used key is dropped first. Bounds memory. */
+export const EVIDENCE_INDEX_MAX_KEYS = 100;
 
 /** Policy file location relative to the project root (owner decision, TRP-97). Must be tracked in git. */
 export const POLICY_FILE_REL = ".tracepulse/verification-policy.json";
