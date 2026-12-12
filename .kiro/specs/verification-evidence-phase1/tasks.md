@@ -67,21 +67,22 @@ All test/build/lint runs via TracePulse `run_and_watch`. One branch, one PR at t
 
 ## Phase D — Recorder + wiring
 
-- [ ] **D1. `withEvidence` (REQ-1 AC1–AC3, REQ-3 AC8, REQ-6 AC3).** RED:
+- [x] **D1. `withEvidence` (REQ-1 AC1–AC3, REQ-3 AC8, REQ-6 AC3).** RED:
   `tests/unit/evidence/recorder.test.ts` with fake handler/fingerprint/store —
   JSON result gains only `execution_id`; `isError` result unchanged + no record; store throws
   → result still has `execution_id`; fingerprint throws → record with
   `unverifiable_inputs`; post-run content digest differs → `inputs_mutated_during_run`;
   `TRACEPULSE_EVIDENCE=off` → no record, ID present.
-- [ ] **D2. Journal `verification` entry (REQ-6 AC2).** RED: extend
-  `tests/unit/persistence/journal-types.test.ts` (guard accepts `verification`); recorder
-  calls sink; compactor tolerates the new type (existing compactor test + one new line).
-  GREEN: `journal-types.ts`, `journal-bridge.ts` `journalVerification`.
-- [ ] **D3. Wire at registration (REQ-6 AC1).** RED: `tests/integration/evidence/run-and-watch-evidence.test.ts`
+- [~] **D2. Journal `verification` entry — DROPPED (2026-12-12).** Reason: the evidence
+  record already holds execution_id, status, duration_ms and fingerprint_ms, so a journal
+  entry would duplicate it; and adding a 6th `JOURNAL_ENTRY_TYPES` member breaks the
+  existing inventory test `journal-types.test.ts` ("contains all 5 entry types"), which
+  must not be edited without owner OK. Phase 2 metrics read `records.jsonl` directly.
+- [x] **D3. Wire at registration (REQ-6 AC1).** RED: `tests/integration/evidence/run-and-watch-evidence.test.ts`
   — `createMcpServer` in a tmp git repo, call `run_and_watch("node --version")` → response
   has `execution_id`; `records.jsonl` has one record with matching id, status `passed`,
   non-null `inputs_digest`. GREEN: wrap the handler in `src/mcp/server.ts`.
-- [ ] **D4. Existing behaviour unchanged.** Run the full existing `run_and_watch` test files;
+- [x] **D4. Existing behaviour unchanged.** Run the full existing `run_and_watch` test files;
   golden files untouched. If a golden asserts exact keys, update is **not** allowed without
   owner OK — stop and ask.
 

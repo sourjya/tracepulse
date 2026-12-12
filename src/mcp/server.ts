@@ -56,6 +56,10 @@ import { handleWaitForBuild } from "@/tools/wait-for-build.js";
 import { handleWaitForEvent } from "@/tools/wait-for-event.js";
 import { handleRunAndWatch } from "@/tools/run-and-watch.js";
 import { buildAllowlist } from "@/tools/run-and-watch-allowlist.js";
+import { withEvidence } from "@/evidence/recorder.js";
+import { computeFingerprint, computeContentDigest, createDefaultFingerprintDeps } from "@/evidence/fingerprint.js";
+import { createEvidenceStore, type EvidenceStore } from "@/evidence/store.js";
+import { randomUUID } from "node:crypto";
 import { handleGetRequests } from "@/tools/get-requests.js";
 import { autoCorrelate } from "@/correlation/auto-correlator.js";
 import { handleRestartServer, type RestartFn } from "@/tools/restart-server.js";
@@ -309,7 +313,7 @@ export function createMcpServer(
     errorLifecycle?: ErrorLifecycle;
     lifecycleFsm?: import("@/store/lifecycle-fsm.js").LifecycleFSM;
     lifecycleHooks?: import("@/store/lifecycle-hooks.js").LifecycleHooks;
-    journalBridge?: { journalToolCall(tool: string, fingerprint?: string): void };
+    journalBridge?: { journalToolCall(tool: string, fingerprint?: string): void; readonly sessionId?: string };
     patternAnalyzer?: PatternAnalyzer;
     serverManager?: ServerManager;
     detectedStacks?: readonly import("@/diagnostics/project-detector.js").ProjectStack[];
@@ -754,6 +758,32 @@ export function createMcpServer(
   // Build stack-aware allowlist for run_and_watch (M21 Phase 2)
   const allowlist = options?.detectedStacks ? buildAllowlist(options.detectedStacks) : undefined;
 
+  // Verification evidence (TRP-92, ADR-005): wrap run_and_watch so each execution is
+  // fingerprinted and recorded to <worktree>/.tracepulse/evidence/records.jsonl, and the
+  // result gains `execution_id`. run-and-watch.ts itself is unchanged. Stores are cached
+  // per path so retention (a full file read) runs once per process, not per run.
+  const fingerprintDeps = createDefaultFingerprintDeps();
+  const evidenceStores = new Map<string, EvidenceStore>();
+  const runAndWatchWithEvidence = withEvidence(
+    (args) => handleRunAndWatch(args, allowlist, buffer, options?.lifecycleHooks),
+    {
+      fingerprint: (input) => computeFingerprint(input, fingerprintDeps),
+      contentDigest: (cwd) => computeContentDigest(cwd, fingerprintDeps),
+      openStore: (path) => {
+        let store = evidenceStores.get(path);
+        if (!store) { store = createEvidenceStore(path); evidenceStores.set(path, store); }
+        return store;
+      },
+      now: Date.now,
+      newId: randomUUID,
+      env: process.env,
+      projectRoot: process.cwd(),
+      version: VERSION,
+      sessionId: options?.journalBridge?.sessionId ?? null,
+      log: (msg) => { process.stderr.write(`${msg}\n`); },
+    },
+  );
+
   registerTool("run_and_watch", {
     title: "Run And Watch",
     description:
@@ -767,7 +797,7 @@ export function createMcpServer(
       inherit_env: z.boolean().optional().describe("Opt out of secret env scrubbing and inherit the full environment. Use only when a command needs vars TracePulse would otherwise drop."),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  }, (args) => handleRunAndWatch(args as Record<string, unknown>, allowlist, buffer, options?.lifecycleHooks));
+  }, (args) => runAndWatchWithEvidence(args as Record<string, unknown>));
 
   registerTool("get_requests", {
     title: "Get Requests",

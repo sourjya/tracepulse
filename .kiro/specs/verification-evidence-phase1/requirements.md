@@ -93,8 +93,8 @@ As the future decision engine, I need a stable key for "the same check".
 
 - [ ] AC1: Recording is wired at the `run_and_watch` registration in `src/mcp/server.ts`;
   `src/tools/run-and-watch.ts` is not modified.
-- [ ] AC2: A `verification` journal entry (`kind: "execution"`) is appended per record with
-  `execution_id`, status, `duration_ms`, `fingerprint_ms`.
+- [ ] AC2: ~~A `verification` journal entry per record~~ — dropped 2026-12-12 (see tasks.md D2):
+  the evidence record itself carries `execution_id`, status, `duration_ms`, `fingerprint_ms`.
 - [ ] AC3: Recording can be disabled with env `TRACEPULSE_EVIDENCE=off` (then no record, but
   `execution_id` is still returned).
 
