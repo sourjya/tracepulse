@@ -57,7 +57,7 @@ journal cannot hold it: it is truncated on every startup after compaction.
 - Two TracePulse processes on one project can interleave lines and break the chain;
   detectable, and Phase 2 treats such records as unverifiable. A record appended in the
   microsecond window between a prune's tail re-read and its rename can be lost (accepted).
-- Disk: ~2 KB per run; retention 30 d / 10 000 records.
+- Disk: ~2 KB per run; retention 30 d / 10 000 records. Pruning has slack (TRP-96): it runs only past cap + 10% records or an age limit + 1 day, then trims to the exact limits, so the whole-file rewrite is rare.
 - Phase 2 can be built purely as a reader of this store.
 
 ## References

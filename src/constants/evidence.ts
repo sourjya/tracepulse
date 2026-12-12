@@ -56,6 +56,22 @@ export const EVIDENCE_MAX_RECORDS = 10_000;
 export const EVIDENCE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
+ * Retention slack (TRP-96). Pruning rewrites and re-signs the whole file, so it must not run
+ * on every open once the store is at the cap. The store prunes only when the record count
+ * exceeds the cap by this ratio (at least one record), and then trims back to the cap.
+ * Effect: up to cap + 10% records on disk, one rewrite per ~1000 runs at the default cap.
+ */
+export const EVIDENCE_PRUNE_COUNT_SLACK_RATIO = 0.1;
+
+/**
+ * Age slack (TRP-96): the store prunes by age only when the oldest record is this much past
+ * EVIDENCE_MAX_AGE_MS, then drops everything past the exact limit. One rewrite per day at
+ * most, instead of one per process start. Harmless: reuse expiry (ceiling 7 d) is checked by
+ * readers, not by retention.
+ */
+export const EVIDENCE_PRUNE_AGE_SLACK_MS = 24 * 60 * 60 * 1000;
+
+/**
  * Shell metacharacters run_and_watch rejects before spawning anything. Must stay in sync
  * with the SHELL_META check in src/tools/run-and-watch.ts; used only to skip evidence work
  * for commands that will never run (a mismatch costs latency, never correctness).
