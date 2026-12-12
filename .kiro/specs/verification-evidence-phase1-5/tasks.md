@@ -4,7 +4,7 @@ Rule: test first (see it fail), then code. No existing test is edited. `run_and_
 behavior and result shape do not change. Needs design review by the operator before task 1
 because it changes the record schema (bump `schema_version`).
 
-- [ ] **1. Design + ADR-006.** Record schema v2 (`coverage`, `analyzer_version`, `stable`,
+- [~] **1. Design + ADR-006.** Drafted 2026-12-12, awaiting operator approval. Record schema v2 (`coverage`, `analyzer_version`, `stable`,
   `eligibility_hint`), migration rule: readers treat v1 records as `not_eligible`.
   Deliverable: `design.md`, `docs/decisions/ADR-006-evidence-coverage-manifest.md`.
 - [ ] **2. Types.** Extend `src/evidence/types.ts`; constant `EVIDENCE_ANALYZER_VERSION = 1`
