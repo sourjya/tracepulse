@@ -10,6 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [Unreleased]
 
 ### Changed
+- **TRP-91:** CI no longer runs twice per PR push. `.github/workflows/ci.yml` now runs `push` only on `main` (post-merge run kept), `pull_request` for branches, skips docs/markdown-only changes (`paths-ignore`), cancels superseded runs on the same PR (`concurrency`; main runs never cancelled), and adds `workflow_dispatch` for manual runs. Jobs and the local pre-push gate are unchanged.
 - **TRP-87:** Doc accuracy sweep. Tool count corrected 44 → 45 across README/GitBook/product docs (TRP-84 added `get_effectiveness_report`); the energy constant in `mission-and-positioning.md` corrected `0.34 → 0.034 Wh/1K tokens` to match its own arXiv citation and the reconciled model (TRP-81); README test-count badge refreshed. CHANGELOG history and the research doc documenting the 0.34-vs-0.034 disagreement left intact.
 
 ### Added
