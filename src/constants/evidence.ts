@@ -87,6 +87,12 @@ export const EVIDENCE_DECISION_REASONS: readonly string[] = [
   ...EVIDENCE_HINT_REASONS,
 ];
 
+/** Evidence index: newest records kept per command key (design section 5, NFR-3). */
+export const EVIDENCE_INDEX_PER_KEY = 50;
+
+/** Evidence index: most command keys kept; the least recently used key is dropped first. Bounds memory. */
+export const EVIDENCE_INDEX_MAX_KEYS = 100;
+
 /** Policy file location relative to the project root (owner decision, TRP-97). Must be tracked in git. */
 export const POLICY_FILE_REL = ".tracepulse/verification-policy.json";
 
