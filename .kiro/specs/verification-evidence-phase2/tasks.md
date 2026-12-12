@@ -4,10 +4,10 @@ Ticket TRP-97. Rules: test first (see it fail), then code; no existing test edit
 `run_and_watch` behavior and result shape unchanged; reuse stays off. No task starts before
 the owner approves this spec and answers the design section 12 questions.
 
-## Phase A: Policy (gate: schema fixtures agreed with the policy layer)
-- [ ] A1. JSON Schema `schemas/verification-policy.schema.json` plus fixtures (valid, invalid, unknown major, oversize). Test: `tests/unit/evidence/policy.test.ts`.
-- [ ] A2. `src/evidence/policy.ts` parse and validate; closed reason codes in `src/constants/evidence.ts`. Tests as above.
-- [ ] A3. `src/evidence/policy-source.ts`: locate file, tracked and clean check against HEAD. Real-git test `tests/integration/evidence/policy-source.test.ts` (untracked, modified, staged, symlink, oversize).
+## Phase A: Policy (gate met 2026-12-12: the policy layer confirmed tier V0-V4, the 12 category names with unknown names rejected, origin enum local/ci/reviewer with V2-V3 needing ci and V4 never reusing, and the file path)
+- [x] A1. JSON Schema `schemas/verification-policy.schema.json` plus fixtures (valid, invalid, unknown major, oversize). Test: `tests/unit/evidence/policy.test.ts`.
+- [x] A2. `src/evidence/policy.ts` parse and validate; closed reason codes in `src/constants/evidence.ts`. Tests as above.
+- [x] A3. `src/evidence/policy-source.ts`: locate file, tracked and clean check against HEAD. Real-git test `tests/integration/evidence/policy-source.test.ts` (untracked, modified, staged, symlink, oversize).
 
 ## Phase B: Index and decision (gate: A done)
 - [ ] B1. Optional `policy_digest` on records (open question 5). Test in `types-v2`-style new file.
@@ -36,3 +36,5 @@ the owner approves this spec and answers the design section 12 questions.
 - [ ] F2. Receipt summary mapping and event schema to the ticket system, Agent Usage and Rails Profiler.
 - [ ] F3. Roadmap, changelog, plan doc, README tool list (tool count changes).
 - [ ] F4. Owner decision on enabling Phase 3. This is the end of Phase 2.
+
+Note: Phase A built test-first on `feat/trp-97-policy-schema`. The JSON Schema is generated from the parser's zod schema (a test keeps them equal); the 25 fixtures in `schemas/fixtures/verification-policy/` are the full conformance contract because JSON Schema cannot express the tier and uniqueness rules. `schemas` was added to the package `files` list so the schema ships.
