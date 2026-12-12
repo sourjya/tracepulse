@@ -16,6 +16,9 @@ describe("isTestRunner", () => {
     "npx vitest run", "vitest", "jest", "npx jest --ci", "pytest tests/", "uv run pytest",
     "poetry run pytest", "python -m pytest", "cargo test", "go test ./...", "npm test",
     "npm run test", "pnpm test", "yarn test", "mocha",
+    // Review finding (TRP-92): launchers stacked, launcher flags, pm-run runners, scripts.
+    "uv run python -m pytest", "npx --yes vitest run", "npx -y jest", "pnpm vitest", "pnpm exec vitest",
+    "yarn vitest", "bunx vitest", "npm run test:unit", "pnpm run test:e2e", "make test", "tox", "nox",
   ])("recognizes %s", (cmd) => {
     expect(isTestRunner(cmd.split(" "))).toBe(true);
   });
@@ -61,5 +64,11 @@ describe("deriveStatus", () => {
 
   it("passed for a non-test command with exit 0", () => {
     expect(deriveStatus({ exit_code: 0, summary: "ok" }, tsc)).toBe("passed");
+  });
+
+  it("unrecognized command that reported test counts is judged as a test run", () => {
+    const custom = ["./run-tests.sh"];
+    expect(deriveStatus({ exit_code: 0, summary: "ok", test_counts: counts(0) }, custom)).toBe("incomplete");
+    expect(deriveStatus({ exit_code: 0, summary: "ok", test_counts: counts(4) }, custom)).toBe("passed");
   });
 });

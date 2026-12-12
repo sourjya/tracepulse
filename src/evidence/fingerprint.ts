@@ -19,8 +19,8 @@
  */
 
 import { execFile } from "node:child_process";
-import { readFileSync, statSync, realpathSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { readFileSync, readdirSync, statSync, realpathSync } from "node:fs";
+import { delimiter, isAbsolute, join, relative, resolve } from "node:path";
 import { canonicalJson, sha256Hex } from "@/evidence/canonical.js";
 import { normalizeCommand } from "@/evidence/normalize-command.js";
 import type { EvidenceCommand, EvidenceInputs, EvidenceRevision } from "@/evidence/types.js";
@@ -30,6 +30,9 @@ import {
   EVIDENCE_GIT_MAX_BUFFER,
   EVIDENCE_GIT_TIMEOUT_MS,
   EVIDENCE_LARGE_FILE_BYTES,
+  EVIDENCE_LOCAL_FILE_PATTERN,
+  EVIDENCE_SELF_DIR_PREFIX,
+  EVIDENCE_TOOLCHAIN_BINARIES,
   EVIDENCE_VOLATILE_ENV,
   EVIDENCE_VOLATILE_ENV_PREFIXES,
 } from "@/constants/evidence.js";
@@ -46,6 +49,8 @@ export interface FingerprintDeps {
   readFile(path: string): Buffer | null;
   /** Stat a file; null when missing. */
   stat(path: string): { size: number; mtimeMs: number } | null;
+  /** List entry names in a directory; null when unreadable. */
+  listDir(path: string): string[] | null;
   /** Resolve symlinks (identity function acceptable in tests). */
   realpath(path: string): string;
   /** Parent environment the child env is derived from. */
@@ -80,6 +85,9 @@ export function createDefaultFingerprintDeps(): FingerprintDeps {
         const s = statSync(p);
         return s.isFile() ? { size: s.size, mtimeMs: Math.floor(s.mtimeMs) } : null;
       } catch { return null; }
+    },
+    listDir: (p) => {
+      try { return readdirSync(p); } catch { return null; }
     },
     realpath: (p) => {
       try { return realpathSync(p); } catch { return p; }
@@ -145,7 +153,10 @@ export async function computeRevision(cwd: string, deps: FingerprintDeps): Promi
     let large = false;
     let untrackedCount = 0;
     if (untrackedRaw) {
-      const paths = untrackedRaw.toString("utf8").split("\0").filter((p) => p.length > 0).sort();
+      // TracePulse's own state files are excluded: they change on every run (see constant).
+      const paths = untrackedRaw.toString("utf8").split("\0")
+        .filter((p) => p.length > 0 && !p.startsWith(EVIDENCE_SELF_DIR_PREFIX))
+        .sort();
       untrackedCount = paths.length;
       const parts: string[] = [];
       for (const p of paths) {
@@ -240,14 +251,61 @@ export function computeDependencies(root: string, cwdAbs: string, deps: Fingerpr
  * @param deps - Injected I/O.
  * @returns Node version and venv python version (null without a venv).
  */
-export function computeToolchain(root: string, cwdAbs: string, deps: FingerprintDeps): { node: string; python: string | null } {
+export function computeToolchain(root: string, cwdAbs: string, deps: FingerprintDeps): { node: string; python: string | null; binaries_digest: string | null } {
   let python: string | null = null;
   for (const base of [cwdAbs, root]) {
     const cfg = deps.readFile(join(base, ".venv", "pyvenv.cfg"));
     const m = cfg?.toString("utf8").match(/^\s*version(?:_info)?\s*=\s*([^\s]+)/m);
     if (m) { python = m[1]; break; }
   }
-  return { node: deps.nodeVersion, python };
+
+  // Resolve each binary the way the child would: run_and_watch prepends
+  // <cwd>/node_modules/.bin and <cwd>/.venv/bin to the inherited PATH.
+  const pathDirs = [
+    join(cwdAbs, "node_modules", ".bin"),
+    join(cwdAbs, ".venv", "bin"),
+    ...String(deps.env.PATH ?? "").split(delimiter).filter((d) => d.length > 0),
+  ];
+  const parts: string[] = [];
+  for (const name of EVIDENCE_TOOLCHAIN_BINARIES) {
+    let entry = `${name}\0absent`;
+    for (const dir of pathDirs) {
+      const candidate = join(dir, name);
+      const st = deps.stat(candidate);
+      if (st) {
+        // Hash the resolved path (nvm/asdf symlinks) + size + mtime: an in-place upgrade or a
+        // different install changes it. Raw paths never leave this function.
+        entry = `${name}\0${sha256Hex(deps.realpath(candidate))}\0${st.size}\0${st.mtimeMs}`;
+        break;
+      }
+    }
+    parts.push(entry);
+  }
+  return { node: deps.nodeVersion, python, binaries_digest: sha256Hex(parts.join("\n")) };
+}
+
+/**
+ * Fingerprint gitignored local config files (`.env`, `.env.test`, ...) at the root and cwd.
+ *
+ * These are invisible to git but commonly change test behaviour. Content is never read
+ * (it is often secret); `size:mtime` detects edits in practice. An unreadable stat is
+ * recorded as `unknown`, which still differs from a readable state.
+ *
+ * @param root - Worktree root.
+ * @param cwdAbs - Command cwd.
+ * @param deps - Injected I/O.
+ * @returns Repo-relative name → `size:mtime`, and the digest of that map.
+ */
+export function computeLocalFiles(root: string, cwdAbs: string, deps: FingerprintDeps): { local_files: Record<string, string>; local_files_digest: string | null } {
+  const local: Record<string, string> = {};
+  for (const base of root === cwdAbs ? [root] : [root, cwdAbs]) {
+    for (const name of deps.listDir(base) ?? []) {
+      if (!EVIDENCE_LOCAL_FILE_PATTERN.test(name)) continue;
+      const st = deps.stat(join(base, name));
+      local[relative(root, join(base, name))] = st ? `${st.size}:${st.mtimeMs}` : "unknown";
+    }
+  }
+  return { local_files: local, local_files_digest: sha256Hex(canonicalJson(local)) };
 }
 
 /** True for env names that vary per shell/session but cannot affect a check. */
@@ -328,17 +386,21 @@ export async function computeFingerprint(input: FingerprintInput, deps: Fingerpr
   const { secret_env_declared: secretDeclared, ...command } = normalized;
 
   let depsResult: { lockfiles: Record<string, string>; dependency_digest: string | null } = { lockfiles: {}, dependency_digest: null };
-  let toolchain: { node: string; python: string | null } = { node: deps.nodeVersion, python: null };
+  let toolchain: { node: string; python: string | null; binaries_digest: string | null } = { node: deps.nodeVersion, python: null, binaries_digest: null };
+  let local: { local_files: Record<string, string>; local_files_digest: string | null } = { local_files: {}, local_files_digest: null };
   let env: { environment_digest: string | null; secret_env_names_present: string[] } = { environment_digest: null, secret_env_names_present: [] };
   try { depsResult = computeDependencies(base, cwdAbs, deps); } catch { /* stays null → unverifiable */ }
-  try { toolchain = computeToolchain(base, cwdAbs, deps); } catch { /* python stays null */ }
+  try { toolchain = computeToolchain(base, cwdAbs, deps); } catch { /* binaries_digest stays null → unverifiable */ }
+  try { local = computeLocalFiles(base, cwdAbs, deps); } catch { /* stays null → unverifiable */ }
   try { env = computeEnvironment(deps, input.declaredEnv, input.inheritEnv); } catch { /* stays null → unverifiable */ }
 
   const contentDigest = contentDigestOf(rev.revision);
   const inputsDigest = contentDigest && depsResult.dependency_digest && env.environment_digest
+    && toolchain.binaries_digest && local.local_files_digest
     ? sha256Hex(canonicalJson({
       content_digest: contentDigest,
       dependency_digest: depsResult.dependency_digest,
+      local_files_digest: local.local_files_digest,
       toolchain,
       environment_digest: env.environment_digest,
       platform: deps.platform,
@@ -359,6 +421,8 @@ export async function computeFingerprint(input: FingerprintInput, deps: Fingerpr
       content_digest: contentDigest,
       dependency_digest: depsResult.dependency_digest,
       lockfiles: depsResult.lockfiles,
+      local_files: local.local_files,
+      local_files_digest: local.local_files_digest,
       toolchain,
       environment_digest: env.environment_digest,
       secret_env_names_present: env.secret_env_names_present,

@@ -10,8 +10,8 @@
  * literal: `pytest -k "a b"` and `pytest -k a b` get different keys, which only errs
  * toward more invalidation.
  *
- * Secret handling: declared env values whose NAME is secret-shaped are never stored or
- * hashed (a low-entropy secret's sha256 can be brute-forced). Such runs are flagged
+ * Secret handling: declared env values whose name OR value is secret-shaped are never
+ * stored or hashed (a low-entropy secret's sha256 can be brute-forced). Such runs are flagged
  * `secret_env_declared`; Phase 2 treats them as not reusable, so excluding the value
  * from the key cannot cause a false reuse.
  */
@@ -67,7 +67,8 @@ export function normalizeCommand(input: NormalizeCommandInput): NormalizedComman
   const argv = rest.split(/\s+/).filter((t) => t.length > 0).map((t) => redact(t));
 
   const names = Object.keys(declared).sort();
-  const secretNames = new Set(names.filter((n) => isSecretShaped(n, undefined)));
+  // Secret by NAME or by VALUE (a token under an innocent name like `GH`): never hashed.
+  const secretNames = new Set(names.filter((n) => isSecretShaped(n, declared[n])));
   const hashable: Record<string, string> = {};
   for (const n of names) {
     if (!secretNames.has(n)) hashable[n] = declared[n];

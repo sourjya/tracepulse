@@ -759,8 +759,8 @@ export function createMcpServer(
   const allowlist = options?.detectedStacks ? buildAllowlist(options.detectedStacks) : undefined;
 
   // Verification evidence (TRP-92, ADR-005): wrap run_and_watch so each execution is
-  // fingerprinted and recorded to <worktree>/.tracepulse/evidence/records.jsonl, and the
-  // result gains `execution_id`. run-and-watch.ts itself is unchanged. Stores are cached
+  // fingerprinted and recorded to <project>/.tracepulse/evidence/records.jsonl, and the
+  // result gains `execution_id` (only when a record was written). run-and-watch.ts itself is unchanged. Stores are cached
   // per path so retention (a full file read) runs once per process, not per run.
   const fingerprintDeps = createDefaultFingerprintDeps();
   const evidenceStores = new Map<string, EvidenceStore>();
@@ -777,7 +777,9 @@ export function createMcpServer(
       now: Date.now,
       newId: randomUUID,
       env: process.env,
-      projectRoot: process.cwd(),
+      // Project root: base for relative `cwd` (matches run_and_watch) and home of the store.
+      projectRoot: options?.cwd ?? process.cwd(),
+      cwdBase: process.cwd(),
       version: VERSION,
       sessionId: options?.journalBridge?.sessionId ?? null,
       log: (msg) => { process.stderr.write(`${msg}\n`); },

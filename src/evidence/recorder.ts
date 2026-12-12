@@ -8,10 +8,15 @@
  * (`instrumentHandler`, runs after) cannot do.
  *
  * Contract:
- * - JSON results gain exactly one field, `execution_id` (decision D1). Nothing else changes.
+ * - JSON results gain exactly one field, `execution_id` (decision D1), and ONLY when a
+ *   record was actually written — an ID must always resolve to a record. Nothing else changes.
  * - `isError` or non-JSON results are returned untouched and not recorded (nothing ran).
- * - Any evidence failure is logged once per class and swallowed; the agent still gets
- *   its result (with the ID).
+ * - Any evidence failure is logged once per class and swallowed; the agent gets its
+ *   original result.
+ * - Records always go to the PROJECT's store (`<projectRoot>/.tracepulse/evidence/`,
+ *   decision D3), even when `cwd` points into another repo: TracePulse never creates
+ *   files in a repo it was not started in. Records carry the hashed worktree id, so the
+ *   store can still tell repos apart.
  *
  * Flow: id → pre-run fingerprint → handler → post-run content digest → derived status →
  * store.append.
@@ -26,7 +31,7 @@ import type { EvidenceRecord, EvidenceInputs } from "@/evidence/types.js";
 import { EVIDENCE_SCHEMA } from "@/evidence/types.js";
 import type { UnsignedRecord } from "@/evidence/store.js";
 import type { TestCounts } from "@/tools/test-counts.js";
-import { EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME, EVIDENCE_TOGGLE_ENV } from "@/constants/evidence.js";
+import { EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME, EVIDENCE_REJECTED_COMMAND_PATTERN, EVIDENCE_TOGGLE_ENV } from "@/constants/evidence.js";
 
 /** Minimal store surface the recorder needs. */
 export interface RecorderStore {
@@ -47,8 +52,14 @@ export interface RecorderDeps {
   newId(): string;
   /** Environment for the on/off toggle. */
   env: Record<string, string | undefined>;
-  /** TracePulse's project root (process cwd) — base for relative `cwd` args, as in run_and_watch. */
+  /** TracePulse's project root — home of the evidence store. */
   projectRoot: string;
+  /**
+   * Base for resolving a relative `cwd` arg. Must equal what run_and_watch uses
+   * (process.cwd()) so the fingerprint looks at the directory the command really runs in.
+   * Defaults to projectRoot.
+   */
+  cwdBase?: string;
   /** TracePulse version for `producer`. */
   version: string;
   /** Journal session id, if any. */
@@ -88,7 +99,8 @@ function fallbackFingerprint(input: FingerprintInput): Fingerprint {
   });
   const inputs: EvidenceInputs = {
     content_digest: null, dependency_digest: null, lockfiles: {},
-    toolchain: { node: process.version, python: null }, environment_digest: null,
+    local_files: {}, local_files_digest: null,
+    toolchain: { node: process.version, python: null, binaries_digest: null }, environment_digest: null,
     secret_env_names_present: [], platform: { os: process.platform, arch: process.arch }, inputs_digest: null,
   };
   return {
@@ -122,9 +134,14 @@ export function withEvidence(
 
   return async (args: Record<string, unknown>): Promise<CallToolResult> => {
     const id = deps.newId();
-    const enabled = deps.env[EVIDENCE_TOGGLE_ENV] !== "off";
     const command = typeof args.command === "string" ? args.command : "";
-    const cwd = typeof args.cwd === "string" ? resolve(deps.projectRoot, args.cwd) : deps.projectRoot;
+    // Skip all evidence work for commands run_and_watch rejects before running anything
+    // (missing command, shell metacharacters): no fingerprint latency on a refusal.
+    const enabled = deps.env[EVIDENCE_TOGGLE_ENV] !== "off"
+      && command.trim().length > 0
+      && !EVIDENCE_REJECTED_COMMAND_PATTERN.test(command);
+    const cwdBase = deps.cwdBase ?? deps.projectRoot;
+    const cwd = typeof args.cwd === "string" ? resolve(cwdBase, args.cwd) : cwdBase;
     const fpInput: FingerprintInput = {
       cwd,
       command,
@@ -154,6 +171,7 @@ export function withEvidence(
     const body = parseBody(result);
     if (!body) return result;
 
+    let recorded = false;
     if (enabled && pre) {
       try {
         const flags = [...pre.flags];
@@ -189,13 +207,14 @@ export function withEvidence(
           policy: null,
           refs: null,
         };
-        const root = pre.root ?? deps.projectRoot;
-        deps.openStore(join(root, EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME)).append(record);
+        deps.openStore(join(deps.projectRoot, EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME)).append(record);
+        recorded = true;
       } catch (err) {
         logOnce("record", err);
       }
     }
 
+    if (!recorded) return result;
     const [first, ...rest] = result.content;
     return { ...result, content: [{ ...(first as object), type: "text", text: JSON.stringify({ ...body, execution_id: id }) }, ...rest] as CallToolResult["content"] };
   };

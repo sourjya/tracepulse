@@ -32,7 +32,9 @@ const run = (d: FingerprintDeps = deps(), extra: Partial<{ declaredEnv: Record<s
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "tp-evidence-"));
   git("init", "-q", "-b", "main");
-  writeFileSync(join(dir, ".gitignore"), "node_modules/\nignored.txt\n");
+  // Deliberately does NOT ignore .tracepulse/ (most user repos don't): TracePulse's own
+  // writes must still not move the digest. .env.test is ignored, as is typical.
+  writeFileSync(join(dir, ".gitignore"), "node_modules/\nignored.txt\n.env.test\n");
   writeFileSync(join(dir, "a.ts"), "export const a = 1;\n");
   writeFileSync(join(dir, "package-lock.json"), '{"v":1}\n');
   mkdirSync(join(dir, "node_modules"));
@@ -138,6 +140,25 @@ describe("fingerprint mutation suite (real git)", () => {
     const back = await run();
     expect(back.inputs.content_digest).toBe(before.inputs.content_digest);
     expect(back.inputs.inputs_digest).toBe(before.inputs.inputs_digest);
+  });
+
+  it("gitignored .env.test change → changes inputs (review finding)", async () => {
+    writeFileSync(join(dir, ".env.test"), "DB=a\n");
+    const before = await run();
+    writeFileSync(join(dir, ".env.test"), "DB=bb\n");
+    const after = await run();
+    expect(after.inputs.content_digest).toBe(before.inputs.content_digest);
+    expect(after.inputs.inputs_digest).not.toBe(before.inputs.inputs_digest);
+  });
+
+  it("TracePulse's own .tracepulse/ writes do NOT change anything (review finding)", async () => {
+    const before = await run();
+    mkdirSync(join(dir, ".tracepulse", "evidence"), { recursive: true });
+    writeFileSync(join(dir, ".tracepulse", "evidence", "records.jsonl"), "{}\n");
+    writeFileSync(join(dir, ".tracepulse", "events.jsonl"), "{}\n");
+    const after = await run();
+    expect(after.inputs.inputs_digest).toBe(before.inputs.inputs_digest);
+    expect(after.revision.dirty).toBe(false);
   });
 
   it("ignored file change does NOT change the content digest", async () => {

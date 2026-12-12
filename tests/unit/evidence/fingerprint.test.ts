@@ -6,12 +6,13 @@
  * tests/integration/evidence/fingerprint-mutations.test.ts (B5).
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   computeRevision,
   computeDependencies,
   computeToolchain,
   computeEnvironment,
+  computeLocalFiles,
   computeFingerprint,
   type FingerprintDeps,
 } from "@/evidence/fingerprint.js";
@@ -42,6 +43,10 @@ function fakeDeps(opts: {
     },
     readFile: (p) => (p in files ? Buffer.from(files[p]) : null),
     stat: (p) => (p in files ? { size: opts.sizes?.[p] ?? files[p].length, mtimeMs: 1 } : null),
+    listDir: (d) => {
+      const names = Object.keys(files).filter((p) => p.startsWith(`${d}/`) && !p.slice(d.length + 1).includes("/")).map((p) => p.slice(d.length + 1));
+      return names;
+    },
     realpath: (p) => p,
     env: opts.env ?? { PATH: "/usr/bin", HOME: "/home/u" },
     nodeVersion: "v22.0.0",
@@ -72,6 +77,24 @@ describe("computeRevision (B1)", () => {
     const b = await computeRevision(ROOT, mk("two"));
     expect(a.revision.dirty).toBe(true);
     expect(a.revision.untracked_digest).not.toBe(b.revision.untracked_digest);
+  });
+
+  it("excludes TracePulse's own .tracepulse/ files from the untracked digest", async () => {
+    const plain = fakeDeps({ git: { "ls-files -o --exclude-standard -z": "b.ts\0" }, files: { [`${ROOT}/b.ts`]: "1" } });
+    const withTp = fakeDeps({
+      git: { "ls-files -o --exclude-standard -z": "b.ts\0.tracepulse/evidence/records.jsonl\0.tracepulse/events.jsonl\0" },
+      files: { [`${ROOT}/b.ts`]: "1", [`${ROOT}/.tracepulse/evidence/records.jsonl`]: "x", [`${ROOT}/.tracepulse/events.jsonl`]: "y" },
+    });
+    expect((await computeRevision(ROOT, withTp)).revision.untracked_digest)
+      .toBe((await computeRevision(ROOT, plain)).revision.untracked_digest);
+  });
+
+  it("only .tracepulse/ untracked files → not dirty", async () => {
+    const r = await computeRevision(ROOT, fakeDeps({
+      git: { "ls-files -o --exclude-standard -z": ".tracepulse/evidence/records.jsonl\0" },
+      files: { [`${ROOT}/.tracepulse/evidence/records.jsonl`]: "x" },
+    }));
+    expect(r.revision.dirty).toBe(false);
   });
 
   it("large untracked file hashes by size and sets the flag", async () => {
@@ -133,7 +156,25 @@ describe("computeDependencies (B2)", () => {
 describe("computeToolchain + computeEnvironment (B3)", () => {
   it("reads python version from .venv/pyvenv.cfg", () => {
     const t = computeToolchain(ROOT, ROOT, fakeDeps({ files: { [`${ROOT}/.venv/pyvenv.cfg`]: "home = /usr\nversion = 3.12.7\n" } }));
-    expect(t).toEqual({ node: "v22.0.0", python: "3.12.7" });
+    expect(t).toMatchObject({ node: "v22.0.0", python: "3.12.7" });
+  });
+
+  it("fingerprints the node binary the child would find on PATH", () => {
+    const mk = (size: number) => fakeDeps({ env: { PATH: "/usr/bin" }, files: { "/usr/bin/node": "x" }, sizes: { "/usr/bin/node": size } });
+    const a = computeToolchain(ROOT, ROOT, mk(10));
+    const b = computeToolchain(ROOT, ROOT, mk(11));
+    expect(a.binaries_digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(a.binaries_digest).not.toBe(b.binaries_digest);
+  });
+
+  it("node_modules/.bin in cwd shadows PATH (as run_and_watch prepends it)", () => {
+    const sys = fakeDeps({ env: { PATH: "/usr/bin" }, files: { "/usr/bin/node": "x" } });
+    const local = fakeDeps({ env: { PATH: "/usr/bin" }, files: { "/usr/bin/node": "x", [`${ROOT}/node_modules/.bin/node`]: "yy" } });
+    expect(computeToolchain(ROOT, ROOT, local).binaries_digest).not.toBe(computeToolchain(ROOT, ROOT, sys).binaries_digest);
+  });
+
+  it("no binaries found → binaries_digest still a stable digest (absence recorded)", () => {
+    expect(computeToolchain(ROOT, ROOT, fakeDeps({ env: { PATH: "/nowhere" } })).binaries_digest).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("python null without a venv", () => {
@@ -162,6 +203,26 @@ describe("computeToolchain + computeEnvironment (B3)", () => {
     const a = computeEnvironment(fakeDeps({ env: {} }), { DB_PASSWORD: "one" }, false);
     const b = computeEnvironment(fakeDeps({ env: {} }), { DB_PASSWORD: "two" }, false);
     expect(a.environment_digest).toBe(b.environment_digest);
+  });
+});
+
+describe("computeLocalFiles (review finding: ignored .env files)", () => {
+  it("records .env* at root and cwd by size+mtime, never content", () => {
+    const readFile = vi.fn((p: string) => (p.endsWith("package-lock.json") ? Buffer.from("x") : null));
+    const deps = { ...fakeDeps({ files: { [`${ROOT}/.env.test`]: "DB=secretvalue", [`${ROOT}/pkg/.env`]: "A=1", [`${ROOT}/a.ts`]: "x" } }), readFile };
+    const l = computeLocalFiles(ROOT, `${ROOT}/pkg`, deps);
+    expect(Object.keys(l.local_files).sort()).toEqual([".env.test", "pkg/.env"]);
+    expect(JSON.stringify(l)).not.toContain("secretvalue");
+    expect(readFile).not.toHaveBeenCalledWith(`${ROOT}/.env.test`);
+  });
+
+  it("size change → different digest", () => {
+    const mk = (size: number) => fakeDeps({ files: { [`${ROOT}/.env`]: "A=1" }, sizes: { [`${ROOT}/.env`]: size } });
+    expect(computeLocalFiles(ROOT, ROOT, mk(3)).local_files_digest).not.toBe(computeLocalFiles(ROOT, ROOT, mk(4)).local_files_digest);
+  });
+
+  it("none → digest of empty map (absence is a state, not unknown)", () => {
+    expect(computeLocalFiles(ROOT, ROOT, fakeDeps()).local_files_digest).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 

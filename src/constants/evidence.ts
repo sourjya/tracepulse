@@ -27,7 +27,14 @@ export const EVIDENCE_MAX_RECORDS = 10_000;
 /** Retention: drop records older than this. Longer than any plausible max_age (ceiling 7 d). */
 export const EVIDENCE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** Env switch: set to "off" to disable recording (execution_id is still returned). */
+/**
+ * Shell metacharacters run_and_watch rejects before spawning anything. Must stay in sync
+ * with the SHELL_META check in src/tools/run-and-watch.ts; used only to skip evidence work
+ * for commands that will never run (a mismatch costs latency, never correctness).
+ */
+export const EVIDENCE_REJECTED_COMMAND_PATTERN = /[;&|`$(){}!<>]/;
+
+/** Env switch: set to "off" to disable recording (then no execution_id is returned). */
 export const EVIDENCE_TOGGLE_ENV = "TRACEPULSE_EVIDENCE";
 
 /** Per-git-call timeout. Matches git-diff-correlator's 5 s budget. */
@@ -35,6 +42,23 @@ export const EVIDENCE_GIT_TIMEOUT_MS = 5_000;
 
 /** Max stdout for a git call (a large dirty diff). Overflow → component null → not reusable. */
 export const EVIDENCE_GIT_MAX_BUFFER = 64 * 1024 * 1024;
+
+/**
+ * Repo-relative prefix of TracePulse's own state dir. Its files (evidence, journal,
+ * telemetry) change on every run, so they are excluded from the untracked digest —
+ * otherwise each record would make the next run look changed in repos that do not
+ * gitignore `.tracepulse/`.
+ */
+export const EVIDENCE_SELF_DIR_PREFIX = ".tracepulse/";
+
+/**
+ * Gitignored local files that commonly change test behaviour (`.env`, `.env.test`, ...).
+ * Fingerprinted by size+mtime only — their content is often secret, so it is never read.
+ */
+export const EVIDENCE_LOCAL_FILE_PATTERN = /^\.env(\..+)?$/;
+
+/** Executables whose resolved binary (on the child's PATH) is part of the toolchain identity. */
+export const EVIDENCE_TOOLCHAIN_BINARIES: readonly string[] = ["node", "python", "python3"];
 
 /** Untracked files above this size are fingerprinted by size+mtime, not content (bounded cost). */
 export const EVIDENCE_LARGE_FILE_BYTES = 16 * 1024 * 1024;
@@ -74,18 +98,28 @@ export const EVIDENCE_VOLATILE_ENV: readonly string[] = [
 /** Prefixes of session-plumbing env vars (agent harnesses, editors), also excluded. */
 export const EVIDENCE_VOLATILE_ENV_PREFIXES: readonly string[] = ["KIROCREW_", "CLAUDE_CODE_", "VSCODE_"];
 
-/** Launcher tokens skipped before identifying the real tool (e.g. `uv run pytest`). */
+/**
+ * Launcher prefixes stripped (repeatedly) before identifying the real tool, e.g.
+ * `uv run python -m pytest` → `pytest`. Flags right after a launcher (`npx --yes`) are skipped.
+ */
 export const EVIDENCE_LAUNCHER_TOKENS: readonly string[][] = [
-  ["npx"], ["uv", "run"], ["poetry", "run"], ["pipenv", "run"], ["python", "-m"], ["python3", "-m"],
+  ["npx"], ["bunx"], ["uv", "run"], ["poetry", "run"], ["pipenv", "run"], ["hatch", "run"],
+  ["python", "-m"], ["python3", "-m"], ["npm", "exec"], ["pnpm", "exec"], ["pnpm", "dlx"], ["yarn", "exec"], ["yarn", "dlx"],
 ];
 
-/** Single-token test runners. */
-export const EVIDENCE_TEST_RUNNERS: readonly string[] = ["vitest", "jest", "pytest", "mocha", "ava", "tap"];
+/**
+ * Package managers that run a bin directly (`pnpm vitest`, `yarn jest`). Stripped only when
+ * the next token is a known single-token runner, so `pnpm install` is not misread.
+ */
+export const EVIDENCE_BIN_RUNNERS: readonly string[] = ["pnpm", "yarn", "bun"];
 
-/** Two-token test runner invocations (`cargo test`, `npm test`, ...). */
+/** Single-token test runners (including suite orchestrators like tox/nox). */
+export const EVIDENCE_TEST_RUNNERS: readonly string[] = ["vitest", "jest", "pytest", "mocha", "ava", "tap", "tox", "nox", "playwright"];
+
+/** Two-token test runner invocations (`cargo test`, `npm test`, `make test`, ...). */
 export const EVIDENCE_TEST_RUNNER_PAIRS: readonly string[] = [
-  "cargo test", "go test", "npm test", "pnpm test", "yarn test", "bun test",
+  "cargo test", "go test", "npm test", "pnpm test", "yarn test", "bun test", "make test", "deno test", "dotnet test",
 ];
 
-/** Three-token test runner invocations (`npm run test`). */
-export const EVIDENCE_TEST_RUNNER_TRIPLES: readonly string[] = ["npm run test", "pnpm run test", "yarn run test"];
+/** Package managers whose `run <script>` is a test run when the script is `test` or `test:*`. */
+export const EVIDENCE_SCRIPT_RUNNERS: readonly string[] = ["npm", "pnpm", "yarn", "bun"];

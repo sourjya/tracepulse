@@ -68,8 +68,16 @@ export interface EvidenceInputs {
   readonly dependency_digest: string | null;
   /** Repo-relative lockfile/marker path → sha256 of its content. */
   readonly lockfiles: Record<string, string>;
-  /** Runtime versions visible without spawning extra processes. */
-  readonly toolchain: { readonly node: string; readonly python: string | null };
+  /** Gitignored local config (`.env*`) → digest of `size:mtime` (content never read). */
+  readonly local_files: Record<string, string>;
+  /** sha256 of local_files (digest of `{}` when none exist — absence is a known state). */
+  readonly local_files_digest: string | null;
+  /**
+   * Runtime identity. `node` is TracePulse's own runtime version (informational);
+   * `binaries_digest` covers the node/python binaries the CHILD resolves on its PATH
+   * (node_modules/.bin and .venv/bin first, as run_and_watch prepends them).
+   */
+  readonly toolchain: { readonly node: string; readonly python: string | null; readonly binaries_digest: string | null };
   /** sha256 of the scrubbed child env minus volatile vars. */
   readonly environment_digest: string | null;
   /** Names (only) of secret-shaped vars present in the parent env. */

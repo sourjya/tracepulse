@@ -26,7 +26,8 @@ export function makeRecord(overrides: Partial<EvidenceRecord> = {}): EvidenceRec
     scope: { kind: "worktree", paths: [] },
     inputs: {
       content_digest: "1".repeat(64), dependency_digest: "2".repeat(64), lockfiles: {},
-      toolchain: { node: "v22.0.0", python: null }, environment_digest: "3".repeat(64),
+      local_files: {}, local_files_digest: "5".repeat(64),
+      toolchain: { node: "v22.0.0", python: null, binaries_digest: "6".repeat(64) }, environment_digest: "3".repeat(64),
       secret_env_names_present: [], platform: { os: "linux", arch: "x64" }, inputs_digest: "4".repeat(64),
     },
     unverifiable_inputs: false,

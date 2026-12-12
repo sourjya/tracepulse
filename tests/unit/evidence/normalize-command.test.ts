@@ -53,6 +53,14 @@ describe("normalizeCommand", () => {
     expect(other.declared_env_digest).toBe(n.declared_env_digest);
   });
 
+  it("treats a secret-shaped VALUE under an innocent name as secret", () => {
+    const token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+    const n = normalizeCommand({ ...base, declaredEnv: { GH: token } });
+    expect(n.secret_env_declared).toBe(true);
+    const other = normalizeCommand({ ...base, declaredEnv: { GH: "ghp_zyxwvutsrqponmlkjihgfedcba9876543210" } });
+    expect(other.declared_env_digest).toBe(n.declared_env_digest);
+  });
+
   it("does not flag when no secret-shaped vars are declared", () => {
     expect(normalizeCommand({ ...base, declaredEnv: { NODE_ENV: "x" } }).secret_env_declared).toBe(false);
   });

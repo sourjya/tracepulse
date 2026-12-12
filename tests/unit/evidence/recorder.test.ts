@@ -89,12 +89,28 @@ describe("withEvidence", () => {
     expect(d.appended).toHaveLength(0);
   });
 
-  it("store failure still returns the result with execution_id", async () => {
+  it("store failure → original result, no execution_id (an id must resolve to a record)", async () => {
     const log = vi.fn();
     const d = deps({ openStore: () => ({ append: () => { throw new Error("disk full"); } }), log });
     const res = await withEvidence(async () => jsonResult(PASS_BODY), d)({ command: "npx vitest run" });
-    expect(JSON.parse((res.content[0] as { text: string }).text).execution_id).toBeDefined();
+    expect(JSON.parse((res.content[0] as { text: string }).text)).toEqual(PASS_BODY);
     expect(log).toHaveBeenCalled();
+  });
+
+  it("writes to the project root's store even when the run's worktree is elsewhere", async () => {
+    const openStore = vi.fn(deps().openStore);
+    const d = deps({ fingerprint: async () => fp({ root: "/other-repo" }), openStore });
+    await withEvidence(async () => jsonResult(PASS_BODY), d)({ command: "npx vitest run", cwd: "/other-repo" });
+    expect(openStore).toHaveBeenCalledWith("/repo/.tracepulse/evidence/records.jsonl");
+  });
+
+  it("skips fingerprinting for commands run_and_watch will reject outright", async () => {
+    const fingerprint = vi.fn(async () => fp());
+    const d = deps({ fingerprint });
+    const rejected: CallToolResult = { content: [{ type: "text", text: "metachar" }], isError: true };
+    await withEvidence(async () => rejected, d)({ command: "npx vitest run; rm -rf /" });
+    await withEvidence(async () => rejected, d)({});
+    expect(fingerprint).not.toHaveBeenCalled();
   });
 
   it("fingerprint failure → record marked unverifiable", async () => {
@@ -110,11 +126,11 @@ describe("withEvidence", () => {
     expect(d.appended[0].external_state.flags).toContain("inputs_mutated_during_run");
   });
 
-  it("TRACEPULSE_EVIDENCE=off → no record, id still returned, no fingerprint", async () => {
+  it("TRACEPULSE_EVIDENCE=off → no record, no execution_id, no fingerprint", async () => {
     const fingerprint = vi.fn(async () => fp());
     const d = deps({ env: { TRACEPULSE_EVIDENCE: "off" }, fingerprint });
     const res = await withEvidence(async () => jsonResult(PASS_BODY), d)({ command: "npx vitest run" });
-    expect(JSON.parse((res.content[0] as { text: string }).text).execution_id).toBeDefined();
+    expect(JSON.parse((res.content[0] as { text: string }).text)).toEqual(PASS_BODY);
     expect(d.appended).toHaveLength(0);
     expect(fingerprint).not.toHaveBeenCalled();
   });

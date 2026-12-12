@@ -6,10 +6,10 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, statSync, readFileSync, writeFileSync, existsSync, appendFileSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync, readFileSync, writeFileSync, existsSync, appendFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createEvidenceStore, type UnsignedRecord } from "@/evidence/store.js";
+import { dirname, join } from "node:path";
+import { createEvidenceStore, hashRecord, type UnsignedRecord } from "@/evidence/store.js";
 import { makeRecord } from "./fixtures.js";
 
 let dir: string;
@@ -47,6 +47,11 @@ describe("append + chain (C1)", () => {
     createEvidenceStore(file, { now: () => NOW }).append(unsigned("id-1"));
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(statSync(join(dir, ".tracepulse", "evidence")).mode & 0o777).toBe(0o700);
+  });
+
+  it("writes a self-ignoring .gitignore in the evidence dir (review finding)", () => {
+    createEvidenceStore(file, { now: () => NOW }).append(unsigned("id-1"));
+    expect(readFileSync(join(dir, ".tracepulse", "evidence", ".gitignore"), "utf8")).toBe("*\n");
   });
 });
 
@@ -118,6 +123,38 @@ describe("retention (C3)", () => {
     const r = createEvidenceStore(file, { now: () => NOW, maxRecords: 3 }).readAll();
     expect(r.records.map((x) => x.execution_id)).toEqual(["id-2", "id-3", "id-4"]);
     expect(r.chain_ok).toBe(true);
+  });
+
+  it("does NOT re-sign a broken chain during retention (review finding: hides tampering)", () => {
+    const s = createEvidenceStore(file, { now: () => NOW });
+    s.append(unsigned("old", "2026-10-01T00:00:00.000Z"));
+    s.append(unsigned("mid", "2026-12-10T00:00:00.000Z"));
+    s.append(unsigned("new", "2026-12-11T00:00:00.000Z"));
+    const lines = readFileSync(file, "utf8").trim().split("\n");
+    const mid = JSON.parse(lines[1]);
+    mid.result.status = "failed"; // forge
+    writeFileSync(file, `${lines[0]}\n${JSON.stringify(mid)}\n${lines[2]}\n`);
+    const before = readFileSync(file, "utf8");
+    const reopened = createEvidenceStore(file, { now: () => NOW });
+    expect(readFileSync(file, "utf8")).toBe(before);
+    expect(reopened.readAll().chain_ok).toBe(false);
+  });
+
+  it("keeps records another process appends during the rewrite (review finding: lost appends)", () => {
+    const s = createEvidenceStore(file, { now: () => NOW });
+    s.append(unsigned("old", "2026-10-01T00:00:00.000Z"));
+    const tip = s.append(unsigned("new", "2026-12-11T00:00:00.000Z"));
+    // Simulate a second server appending a correctly chained record mid-rewrite.
+    const late = unsigned("late", "2026-12-12T00:00:00.000Z");
+    const lateLine = JSON.stringify({ ...late, integrity: { prev_record_hash: tip.integrity.record_hash, record_hash: hashRecord(late, tip.integrity.record_hash), hmac: null } });
+    const reopened = createEvidenceStore(file, { now: () => NOW, beforeRename: () => appendFileSync(file, `${lateLine}\n`) });
+    const r = reopened.readAll();
+    expect(r.records.map((x) => x.execution_id)).toEqual(["new", "late"]);
+    expect(r.chain_ok).toBe(true);
+    // The store's tip continues after the merged tail.
+    const next = reopened.append(unsigned("next"));
+    expect(next.integrity.prev_record_hash).toBe(r.records[1].integrity.record_hash);
+    expect(readdirSync(dirname(file)).filter((n) => n.includes(".tmp"))).toEqual([]);
   });
 
   it("leaves an in-window file untouched", () => {

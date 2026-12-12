@@ -33,7 +33,8 @@ afterEach(() => {
 });
 
 async function connect() {
-  const server = createMcpServer(createRingBuffer(), () => true);
+  // cwd = project root: the evidence store lives in the PROJECT's .tracepulse (decision D3).
+  const server = createMcpServer(createRingBuffer(), () => true, { cwd: dir });
   const client = new Client({ name: "test", version: "1.0.0" }, { capabilities: {} });
   const [c, s] = InMemoryTransport.createLinkedPair();
   await server.connect(s);
