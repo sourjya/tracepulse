@@ -134,6 +134,30 @@ once while host memory was tight.
 
 ---
 
+## Experiment 2d: Shadow Mode Overhead (TRP-97)
+
+**File:** `tests/benchmarks/evidence-shadow-overhead.bench.test.ts`
+**What it measures:** the extra cost of shadow mode per run: loading and authorizing the
+policy (one git call), one decision from the in-memory index, one shadow log line. The same
+fast handler is timed with recording only, then with recording plus shadow, on a temp git
+repo (50 tracked files, committed policy). "Shadow added" is the paired difference.
+**Budget:** under 100 ms at p95 on top of recording (requirements NFR-2). The test asserts a
+1 s ceiling only.
+
+### Results (2026-12-12, WSL2, 20 runs, host memory tight)
+| Metric | Result |
+|---|---|
+| Recording only | p50 44.4 ms, p95 51.4 ms |
+| Recording plus shadow | p50 50.6 ms, p95 54.5 ms |
+| Shadow added | p50 5.6 ms, p95 6.5 ms |
+
+**Traps:** the handler returns at once, so the numbers are recording cost only, not command
+time. A policy that is large or on a slow disk costs more (the file is read and compared with
+`git show` each run; there is no policy cache by design, because a cache would have to be
+invalidated on every edit and every commit).
+
+---
+
 ## Experiment 3: Token Savings Simulation (PLANNED)
 
 **Status:** Designed, not yet built

@@ -87,6 +87,18 @@ export const EVIDENCE_DECISION_REASONS: readonly string[] = [
   ...EVIDENCE_HINT_REASONS,
 ];
 
+/** Env switch for shadow mode: "on" computes a decision before each run and logs a comparison (TRP-97). Default off. */
+export const EVIDENCE_SHADOW_ENV = "TRACEPULSE_EVIDENCE_SHADOW";
+
+/** Shadow log file name inside EVIDENCE_DIR_REL. Append-only JSONL, not hash-chained (it is not evidence). */
+export const EVIDENCE_SHADOW_FILE_NAME = "shadow.jsonl";
+
+/** Schema id stamped on every shadow entry. */
+export const EVIDENCE_SHADOW_SCHEMA = "tracepulse.verification-shadow/1" as const;
+
+/** Largest shadow log (bytes). Past it, entries stop being written (about 300 bytes each: roughly 17 000 runs). */
+export const EVIDENCE_SHADOW_MAX_BYTES = 5 * 1024 * 1024;
+
 /** Evidence index: newest records kept per command key (design section 5, NFR-3). */
 export const EVIDENCE_INDEX_PER_KEY = 50;
 

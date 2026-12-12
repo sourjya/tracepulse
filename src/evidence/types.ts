@@ -53,6 +53,12 @@ export type CoverageCategory = (typeof COVERAGE_CATEGORIES)[number];
 /** One state per category. */
 export type EvidenceCoverage = { readonly [K in CoverageCategory]: CoverageState };
 
+/** Which policy profile applied to a record: a summary, not the policy itself. */
+export interface EvidencePolicySummary {
+  readonly profile_id: string;
+  readonly tier: string;
+}
+
 /** Advisory only: never enables reuse (ADR-006). */
 export type EligibilityHint = "not_eligible" | "needs_policy";
 
@@ -162,7 +168,8 @@ export interface EvidenceRecord {
   readonly result: EvidenceResult;
   /** Cost of evidence collection itself (benchmark input). */
   readonly timing: { readonly fingerprint_ms: number };
-  readonly policy: null;
+  /** Profile summary when a policy applied (shadow mode, TRP-97); null otherwise. */
+  readonly policy: EvidencePolicySummary | null;
   readonly refs: null;
   /** v2: per-category observation state. Absent on v1 records, which readers treat as not eligible. */
   readonly coverage?: EvidenceCoverage;

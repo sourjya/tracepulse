@@ -60,6 +60,9 @@ import { withEvidence } from "@/evidence/recorder.js";
 import { computeFingerprint, computeContentDigest, createDefaultFingerprintDeps } from "@/evidence/fingerprint.js";
 import { createEvidenceStore, type EvidenceStore } from "@/evidence/store.js";
 import { loadPolicy } from "@/evidence/policy-source.js";
+import { appendShadowEntry } from "@/evidence/shadow.js";
+import { EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME, EVIDENCE_SHADOW_FILE_NAME } from "@/constants/evidence.js";
+import { join } from "node:path";
 import { handleGetVerificationEvidence } from "@/tools/get-verification-evidence.js";
 import { randomUUID } from "node:crypto";
 import { handleGetRequests } from "@/tools/get-requests.js";
@@ -778,6 +781,13 @@ export function createMcpServer(
       fingerprint: (input) => computeFingerprint(input, fingerprintDeps),
       contentDigest: (cwd) => computeContentDigest(cwd, fingerprintDeps),
       openStore: openEvidenceStore,
+      // Shadow mode (TRP-97): active only when TRACEPULSE_EVIDENCE_SHADOW=on. Computes a decision
+      // before each run and logs a comparison; the run itself is unchanged.
+      shadow: {
+        loadPolicy: (root) => loadPolicy(root),
+        index: () => openEvidenceStore(join(options?.cwd ?? process.cwd(), EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME)).index(),
+        appendShadow: (entry) => appendShadowEntry(join(options?.cwd ?? process.cwd(), EVIDENCE_DIR_REL, EVIDENCE_SHADOW_FILE_NAME), entry),
+      },
       now: Date.now,
       newId: randomUUID,
       env: process.env,

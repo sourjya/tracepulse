@@ -23,7 +23,7 @@
 
 import type { Fingerprint } from "@/evidence/fingerprint.js";
 import type { EvidenceIndex } from "@/evidence/index.js";
-import { indexKeyOf } from "@/evidence/index.js";
+import { indexKeyFor } from "@/evidence/index.js";
 import type { PolicyLoadResult } from "@/evidence/policy-source.js";
 import type { VerificationProfile } from "@/evidence/policy.js";
 import { hashRecord } from "@/evidence/store.js";
@@ -152,6 +152,26 @@ function differs(cat: CoverageCategory, rec: EvidenceRecord, cur: Fingerprint): 
   }
 }
 
+/**
+ * First required category (in manifest order) whose inputs differ between a record and now.
+ *
+ * Shared by rule 15 and by shadow mode's tripwire, so both judge "differs" the same way.
+ *
+ * @param profile - Profile whose `required_exact` lists the categories to compare.
+ * @param rec - Candidate record.
+ * @param cur - Current fingerprint.
+ * @returns The category and its change reason, or null when every required category matches.
+ */
+export function firstRequiredChange(profile: VerificationProfile, rec: EvidenceRecord, cur: Fingerprint): { category: CoverageCategory; reason: string } | null {
+  const required = new Set<string>(profile.required_exact);
+  for (const cat of COVERAGE_CATEGORIES) {
+    if (!required.has(cat)) continue;
+    const reason = differs(cat, rec, cur);
+    if (reason) return { category: cat, reason };
+  }
+  return null;
+}
+
 /** Build a non-reusable answer. */
 function answer(
   decision: Exclude<DecisionKind, "valid_reusable">,
@@ -212,9 +232,7 @@ function decideOrThrow(c: DecideContext): Decision {
   const cur = c.current;
 
   // Rule 7: a record for this worktree, directory and command.
-  const key = indexKeyOf({
-    repo: cur.repo, command: cur.command, scope: { kind: "worktree", paths: [] },
-  } as unknown as EvidenceRecord);
+  const key = indexKeyFor(cur.repo, cur.command);
   const rec = c.index.lookup(key)[0];
   if (!rec) return fail("missing", "no_record");
   const candidate = summarize(rec, c.now);
@@ -253,12 +271,8 @@ function decideOrThrow(c: DecideContext): Decision {
   if (!verify(rec)) return failWith("not_eligible", "unverifiable_record");
 
   // Rule 15: required categories must match the current inputs, compared one by one.
-  const required = new Set<string>(profile.required_exact);
-  for (const cat of COVERAGE_CATEGORIES) {
-    if (!required.has(cat)) continue;
-    const reason = differs(cat, rec, cur);
-    if (reason) return failWith("invalidated", reason, { first_differing: cat });
-  }
+  const changed = firstRequiredChange(profile, rec, cur);
+  if (changed) return failWith("invalidated", changed.reason, { first_differing: changed.category });
 
   // Rule 16: a policy edited since the record was written invalidates it (when the record says which).
   if (typeof rec.policy_digest === "string" && c.policy.ok && rec.policy_digest !== c.policy.digest) return failWith("invalidated", "policy_changed");
