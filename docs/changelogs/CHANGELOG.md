@@ -9,6 +9,26 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+---
+
+## [0.10.0] - 2026-12-12
+
+Verification evidence: every `run_and_watch` is now recorded as evidence, and a new read-only
+tool can say whether a past result still holds. Reuse itself is **off**: nothing skips a run.
+
+### Behavior changes (read before upgrading)
+- **`run_and_watch` now writes evidence files.** Each run appends one record to
+  `<project>/.tracepulse/evidence/records.jsonl` (owner-only permissions, a self-ignoring
+  `.gitignore` in that folder, about 2 KB per run, pruned at 30 days or 10 000 records).
+  Results gain one field, `execution_id`. Turn it off with `TRACEPULSE_EVIDENCE=off`.
+- **`run_and_watch` is no longer advertised as read-only** (`readOnlyHint: false`). MCP clients
+  that skip approval for read-only tools will now treat it like any other command runner.
+- **New tool `get_verification_evidence`** (46 tools). In clustered mode it is in `tp_watch`,
+  so the gateway count is unchanged.
+- **New published schema** `schemas/verification-policy.schema.json` and conformance fixtures
+  ship in the npm package (`schemas/` added to `files`).
+- **Shadow mode** is opt-in: `TRACEPULSE_EVIDENCE_SHADOW=on`. Default off.
+
 ### Changed
 - **TRP-94:** `run_and_watch` is no longer advertised with `readOnlyHint: true`. It runs commands that write files and records evidence, so clients that skip approval for read-only tools no longer treat it as one. Other hints unchanged (`destructiveHint: false`, `openWorldHint: true`).
 - **TRP-91:** CI no longer runs twice per PR push. `.github/workflows/ci.yml` now runs `push` only on `main` (post-merge run kept), `pull_request` for branches, skips docs/markdown-only changes (`paths-ignore`), cancels superseded runs on the same PR (`concurrency`; main runs never cancelled), and adds `workflow_dispatch` for manual runs. Jobs and the local pre-push gate are unchanged.
@@ -42,6 +62,19 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **TRP-74:** `tracepulse init --claude` installed `tracepulse-gate.sh` into `.claude/hooks/` but never declared it in a settings file, so Claude Code never ran it — the friction-gradient gate shipped dormant. Init now registers a Bash `PreToolUse` entry in `.claude/settings.json` (deep-merged, idempotent) pointing at the copied gate.
 - **TRP-75:** `tracepulse init --claude` wrote MCP config to `.claude/mcp.json`, a path Claude Code does not read (it reads project-root `.mcp.json` or `~/.claude.json`), so consumers never got the TracePulse MCP server connected. Init now writes to project-root `.mcp.json`, matching the generic branch.
 - **TRP-76:** CI was red on `main` across multiple merges. Fixed all four causes: (1) `eslint.config.js` now declares Node globals for `tests/fixtures/**` (was 15 `no-undef` errors); (2) `src/store/lifecycle-fsm.ts` `fsmInstance` is now `const` (was a `prefer-const` error; no behavior change); (3) the CI `test` job now runs `npm run build` before `npm test` so `dist/cli.js` exists for the integration smoke tests; (4) all CI jobs run Node 22 (the project's required/target version), fixing the `doctor` Node-version check.
+
+---
+
+## [0.9.31] - 2026-07-17
+
+Backfilled 2026-12-12: this release was tagged and published, but its entry was never added
+here. Summary from the GitHub release notes.
+
+### Added
+- **TRP-53:** Safe agent command execution, Phase A: `run_and_watch` redacts `raw_output`,
+  scrubs secret-shaped env vars from spawned commands (`env` passes through, `inherit_env`
+  opts out), surfaces commands run outside the project root, and `verify_mcp` gets the same
+  protections. STRIDE threat model in `docs/audits/security/THREAT_MODEL.md`, red-team tests.
 
 ---
 
