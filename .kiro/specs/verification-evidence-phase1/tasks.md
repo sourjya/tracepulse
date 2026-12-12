@@ -29,21 +29,21 @@ All test/build/lint runs via TracePulse `run_and_watch`. One branch, one PR at t
 
 ## Phase B — Fingerprint (I/O behind injected deps)
 
-- [ ] **B1. Repo identity + revision (REQ-3 AC1, AC7).** RED:
+- [x] **B1. Repo identity + revision (REQ-3 AC1, AC7).** RED:
   `tests/unit/evidence/fingerprint.test.ts` with a fake `git` dep — clean tree →
   `dirty:false`, digests of empty; tracked diff → `dirty:true`; untracked file → digest
   changes; git failure → nulls + `unverifiable_inputs`; ids are hashes not paths.
   GREEN: `computeRevision` in `src/evidence/fingerprint.ts`.
-- [ ] **B2. Dependency digest (REQ-3 AC2).** RED: fake fs — none found → `null`;
+- [x] **B2. Dependency digest (REQ-3 AC2).** RED: fake fs — none found → `null`;
   `package-lock.json` change → digest change; cwd-level lockfile included; dedupe when cwd
   is root. GREEN: `computeDependencies`.
-- [ ] **B3. Toolchain + environment (REQ-3 AC3–AC5).** RED: volatile vars ignored; non-secret
+- [x] **B3. Toolchain + environment (REQ-3 AC3–AC5).** RED: volatile vars ignored; non-secret
   var change → digest change; secret names listed, values absent from record JSON;
   `.venv/pyvenv.cfg` version parsed. GREEN: `computeToolchain`, `computeEnvironment`.
-- [ ] **B4. `computeFingerprint` + `inputs_digest` (REQ-3 AC6–AC7).** RED: any null component
+- [x] **B4. `computeFingerprint` + `inputs_digest` (REQ-3 AC6–AC7).** RED: any null component
   → `inputs_digest` null + unverifiable; all present → stable digest across key orders.
   GREEN: compose B1–B3.
-- [ ] **B5. Mutation suite on a real temp git repo (gate).** RED/GREEN:
+- [x] **B5. Mutation suite on a real temp git repo (gate).** RED/GREEN:
   `tests/integration/evidence/fingerprint-mutations.test.ts` — `git init` in a tmp dir;
   baseline digest; then each mutation changes `inputs_digest`: edit tracked file, staged-only
   edit, add untracked file, delete file, change lockfile, change `node_modules/.package-lock.json`,
