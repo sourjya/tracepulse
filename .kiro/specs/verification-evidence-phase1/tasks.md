@@ -55,12 +55,12 @@ All test/build/lint runs via TracePulse `run_and_watch`. One branch, one PR at t
 
 ## Phase C — Store
 
-- [ ] **C1. Append + chain (REQ-5 AC1–AC2, AC5).** RED: `tests/unit/evidence/store.test.ts`
+- [x] **C1. Append + chain (REQ-5 AC1–AC2, AC5).** RED: `tests/unit/evidence/store.test.ts`
   (tmp dir) — first record prev null; second prev = first hash; file mode 0600; dir 0700.
   GREEN: `src/evidence/store.ts`.
-- [ ] **C2. Read + verify (REQ-5 AC3).** RED: corrupt line skipped; tampered field →
+- [x] **C2. Read + verify (REQ-5 AC3).** RED: corrupt line skipped; tampered field →
   `chain_ok:false` with index; reopen continues chain from last valid line.
-- [ ] **C3. Retention (REQ-5 AC4).** RED: injected clock — records > 30 d dropped; > 10 000
+- [x] **C3. Retention (REQ-5 AC4).** RED: injected clock — records > 30 d dropped; > 10 000
   trimmed to newest 10 000; chain re-verified after rewrite; temp file not left behind.
 
 **Checkpoint C:** commit.
