@@ -122,6 +122,10 @@ export interface RevisionResult {
   readonly unverifiable: boolean;
   /** True when any untracked file was fingerprinted by size/mtime instead of content. */
   readonly large_untracked: boolean;
+  /** TRP-95: a listed untracked file could not be statted or read. */
+  readonly untracked_unobserved: boolean;
+  /** TRP-95: the repo root has a `.gitmodules` file (submodule contents are not diffed). */
+  readonly submodules: boolean;
 }
 
 /** Revision for a directory git does not recognise as a worktree. */
@@ -138,7 +142,7 @@ export async function computeRevision(cwd: string, deps: FingerprintDeps): Promi
   try {
     const top = text(await safeGit(deps, ["rev-parse", "--show-toplevel"], cwd));
     if (!top) {
-      return { root: null, repo: { common_dir_id: null, worktree_id: null }, revision: NO_REVISION, unverifiable: true, large_untracked: false };
+      return { root: null, repo: { common_dir_id: null, worktree_id: null }, revision: NO_REVISION, unverifiable: true, large_untracked: false, untracked_unobserved: false, submodules: false };
     }
     const root = deps.realpath(top);
     const commonRaw = text(await safeGit(deps, ["rev-parse", "--git-common-dir"], root));
@@ -189,9 +193,11 @@ export async function computeRevision(cwd: string, deps: FingerprintDeps): Promi
       revision,
       unverifiable: !head || !tree || !trackedDigest || !untrackedDigest || unobserved,
       large_untracked: large,
+      untracked_unobserved: unobserved,
+      submodules: deps.stat(join(root, ".gitmodules")) !== null,
     };
   } catch {
-    return { root: null, repo: { common_dir_id: null, worktree_id: null }, revision: NO_REVISION, unverifiable: true, large_untracked: false };
+    return { root: null, repo: { common_dir_id: null, worktree_id: null }, revision: NO_REVISION, unverifiable: true, large_untracked: false, untracked_unobserved: false, submodules: false };
   }
 }
 
@@ -372,6 +378,22 @@ export interface Fingerprint {
   readonly flags: string[];
   /** Absolute worktree root (internal; used to place the store). Not stored. */
   readonly root: string | null;
+  /**
+   * TRP-95: facts the coverage manifest needs. Optional so fingerprints built before
+   * Phase 1.5 (and test doubles) stay valid; the recorder treats a missing value as
+   * "not observed" (conservative).
+   */
+  readonly observations?: FingerprintObservations;
+}
+
+/** Extra observations behind the coverage manifest (ADR-006). Booleans only, no paths. */
+export interface FingerprintObservations {
+  /** An untracked file git listed could not be statted or read. */
+  readonly untracked_unobserved: boolean;
+  /** The repo has a `.gitmodules` file. */
+  readonly submodules: boolean;
+  /** A gitignored `.env*` file exists (size and mtime only). */
+  readonly env_file_present: boolean;
 }
 
 /**
@@ -437,5 +459,10 @@ export async function computeFingerprint(input: FingerprintInput, deps: Fingerpr
     unverifiable_inputs: inputsDigest === null || rev.unverifiable,
     flags,
     root: rev.root,
+    observations: {
+      untracked_unobserved: rev.untracked_unobserved,
+      submodules: rev.submodules,
+      env_file_present: Object.keys(local.local_files).length > 0,
+    },
   };
 }

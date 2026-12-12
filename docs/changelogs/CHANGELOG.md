@@ -9,6 +9,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+- **TRP-95:** Evidence records are now schema v2 (ADR-006). Each record carries a per-category `coverage` manifest, `analyzer_version` (2), `stable`, an advisory `eligibility_hint` (`not_eligible` or `needs_policy`) and fixed-list `hint_reasons`. Recording only: `run_and_watch` still runs every request and its result is unchanged. v1 records stay readable. Mostly `unobservable` or `metadata_only` categories by design: they list what Phase 2 must close before any reuse.
+
 ### Changed
 - **TRP-94:** `run_and_watch` is no longer advertised with `readOnlyHint: true`. It runs commands that write files and records evidence, so clients that skip approval for read-only tools no longer treat it as one. Other hints unchanged (`destructiveHint: false`, `openWorldHint: true`).
 - **TRP-91:** CI no longer runs twice per PR push. `.github/workflows/ci.yml` now runs `push` only on `main` (post-merge run kept), `pull_request` for branches, skips docs/markdown-only changes (`paths-ignore`), cancels superseded runs on the same PR (`concurrency`; main runs never cancelled), and adds `workflow_dispatch` for manual runs. Jobs and the local pre-push gate are unchanged.
