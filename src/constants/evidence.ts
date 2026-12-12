@@ -15,6 +15,34 @@
 /** Schema id stamped on every record. Bump the suffix on any breaking shape change. */
 export const EVIDENCE_SCHEMA_ID = "tracepulse.verification-evidence/1" as const;
 
+/**
+ * Schema id of v2 records (TRP-95, ADR-006): v1 plus coverage manifest, analyzer version,
+ * stable flag and eligibility hint. v1 records stay readable and are never rewritten.
+ */
+export const EVIDENCE_SCHEMA_V2_ID = "tracepulse.verification-evidence/2" as const;
+
+/**
+ * Version of the fingerprint analyzer that wrote a record. Bump whenever the set of inputs
+ * the fingerprint covers, or how it hashes them, changes. 1 is implicit for v1 records
+ * (no field). A reader that does not know a version must treat the record as invalid.
+ */
+export const EVIDENCE_ANALYZER_VERSION = 2;
+
+/**
+ * Fixed reason codes for `hint_reasons`. A closed list on purpose: records must never carry
+ * a path, file name or value in these fields (privacy rule, ADR-006).
+ */
+export const EVIDENCE_HINT_REASONS: readonly string[] = [
+  "secret_inputs",
+  "inherit_env",
+  "unstable",
+  "unverifiable",
+  "untracked_metadata_only",
+  "env_file_metadata_only",
+  "submodules",
+  "non_passing",
+];
+
 /** Store location relative to the worktree root (decision D3: project-local `.tracepulse/`). */
 export const EVIDENCE_DIR_REL = ".tracepulse/evidence";
 

@@ -28,10 +28,11 @@ import type { Fingerprint, FingerprintInput } from "@/evidence/fingerprint.js";
 import { normalizeCommand } from "@/evidence/normalize-command.js";
 import { deriveStatus } from "@/evidence/status.js";
 import type { EvidenceRecord, EvidenceInputs } from "@/evidence/types.js";
-import { EVIDENCE_SCHEMA } from "@/evidence/types.js";
+import { EVIDENCE_SCHEMA_V2 } from "@/evidence/types.js";
+import { computeCoverage, deriveHint, type CoverageFacts } from "@/evidence/coverage.js";
 import type { UnsignedRecord } from "@/evidence/store.js";
 import type { TestCounts } from "@/tools/test-counts.js";
-import { EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME, EVIDENCE_REJECTED_COMMAND_PATTERN, EVIDENCE_TOGGLE_ENV } from "@/constants/evidence.js";
+import { EVIDENCE_ANALYZER_VERSION, EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME, EVIDENCE_REJECTED_COMMAND_PATTERN, EVIDENCE_TOGGLE_ENV } from "@/constants/evidence.js";
 
 /** Minimal store surface the recorder needs. */
 export interface RecorderStore {
@@ -115,6 +116,38 @@ function fallbackFingerprint(input: FingerprintInput): Fingerprint {
 }
 
 /**
+ * Gather the observations the coverage manifest needs from a fingerprint and run outcome.
+ *
+ * Why here: coverage.ts stays pure, and the recorder is the only place that sees both the
+ * pre-run fingerprint and the post-run result. A fingerprint without `observations` (older
+ * or fallback) is read conservatively: the untracked state counts as unobserved.
+ *
+ * @param pre - Pre-run fingerprint.
+ * @param stable - Whether pre-run and post-run content digests matched.
+ * @param status - Derived run status.
+ * @returns Facts for {@link computeCoverage} and {@link deriveHint}.
+ */
+function buildCoverageFacts(pre: Fingerprint, stable: boolean, status: CoverageFacts["status"]): CoverageFacts {
+  const obs = pre.observations;
+  return {
+    trackedObserved: pre.revision.head !== null && pre.revision.tree !== null && pre.revision.tracked_diff_digest !== null,
+    submodules: obs?.submodules ?? false,
+    untrackedDigestPresent: pre.revision.untracked_digest !== null,
+    untrackedUnobserved: obs ? obs.untracked_unobserved : true,
+    largeUntracked: pre.flags.includes("large_untracked"),
+    lockfilesHashed: pre.inputs.dependency_digest !== null,
+    binariesDigestPresent: pre.inputs.toolchain.binaries_digest !== null,
+    environmentDigestPresent: pre.inputs.environment_digest !== null,
+    envFilePresent: obs?.env_file_present ?? Object.keys(pre.inputs.local_files).length > 0,
+    secretsInvolved: pre.flags.includes("secret_env_declared"),
+    inheritEnv: pre.flags.includes("inherit_env"),
+    unverifiableInputs: pre.unverifiable_inputs || obs === undefined,
+    stable,
+    status,
+  };
+}
+
+/**
  * Wrap a run_and_watch handler so each execution is recorded as evidence.
  *
  * @param handler - The original handler (unchanged).
@@ -175,13 +208,21 @@ export function withEvidence(
     if (enabled && pre) {
       try {
         const flags = [...pre.flags];
+        // `stable` (TRP-95): true only when the content digest was computed before the run
+        // and is identical after it. A missing digest cannot prove stability. Limit: a change
+        // made and reverted during the run (A-B-A) is not detected (safety review F8).
+        let stable = false;
         if (pre.inputs.content_digest !== null) {
           let post: string | null = null;
           try { post = await deps.contentDigest(cwd); } catch (err) { logOnce("post-digest", err); }
           if (post !== pre.inputs.content_digest) flags.push("inputs_mutated_during_run");
+          else stable = true;
         }
+        const status = deriveStatus({ exit_code: body.exit_code, summary: body.summary, test_counts: body.test_counts ?? null }, pre.command.argv);
+        const facts = buildCoverageFacts(pre, stable, status);
+        const hint = deriveHint(facts);
         const record: UnsignedRecord = {
-          schema: EVIDENCE_SCHEMA,
+          schema: EVIDENCE_SCHEMA_V2,
           execution_id: id,
           origin: "local",
           producer: { tool: "run_and_watch", tracepulse_version: deps.version, session_id: deps.sessionId },
@@ -193,7 +234,7 @@ export function withEvidence(
           unverifiable_inputs: pre.unverifiable_inputs,
           external_state: { class: "unknown", source: "default", flags },
           result: {
-            status: deriveStatus({ exit_code: body.exit_code, summary: body.summary, test_counts: body.test_counts ?? null }, pre.command.argv),
+            status,
             exit_code: body.exit_code,
             test_counts: body.test_counts ?? null,
             error_count: typeof body.error_count === "number" ? body.error_count : 0,
@@ -206,6 +247,11 @@ export function withEvidence(
           timing: { fingerprint_ms: fingerprintMs },
           policy: null,
           refs: null,
+          coverage: computeCoverage(facts),
+          analyzer_version: EVIDENCE_ANALYZER_VERSION,
+          stable,
+          eligibility_hint: hint.eligibility_hint,
+          hint_reasons: hint.hint_reasons,
         };
         deps.openStore(join(deps.projectRoot, EVIDENCE_DIR_REL, EVIDENCE_FILE_NAME)).append(record);
         recorded = true;

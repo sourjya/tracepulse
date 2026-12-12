@@ -7,15 +7,15 @@ because it changes the record schema (bump `schema_version`).
 - [x] **1. Design + ADR-006.** Approved by the operator 2026-12-12 (all four open questions as recommended). Record schema v2 (`coverage`, `analyzer_version`, `stable`,
   `eligibility_hint`), migration rule: readers treat v1 records as `not_eligible`.
   Deliverable: `design.md`, `docs/decisions/ADR-006-evidence-coverage-manifest.md`.
-- [ ] **2. Types.** Extend `src/evidence/types.ts`; constant `EVIDENCE_ANALYZER_VERSION = 1`
+- [x] **2. Types.** Extend `src/evidence/types.ts`; constant `EVIDENCE_ANALYZER_VERSION = 1`
   in `src/constants/evidence.ts`. Test: `tests/unit/evidence/types.test.ts`.
-- [ ] **3. Coverage computation.** Pure function `computeCoverage(fingerprint parts)` in
+- [x] **3. Coverage computation.** Pure function `computeCoverage(fingerprint parts)` in
   `src/evidence/coverage.ts`. Tests: `tests/unit/evidence/coverage.test.ts`. Cases: large
   file gives `metadata_only`; `.env` gives `metadata_only`; no installed-dependency hash gives
   `unobservable`; secrets declared gives `not_eligible` hint.
-- [ ] **4. Stable flag.** Store the existing pre/post content comparison in the record.
+- [x] **4. Stable flag.** Store the existing pre/post content comparison in the record.
   Test: recorder unit test with a mutation during the run.
-- [ ] **5. Wire into recorder.** Test: `tests/integration/evidence/run-and-watch-evidence.test.ts`
+- [x] **5. Wire into recorder.** Test: `tests/integration/evidence/run-and-watch-evidence.test.ts`
   gets new assertions in a new file, not edits to existing tests.
 - [ ] **6. Mutation suite additions.** Real-git cases for F1 to F9 from the review that can be
   observed now; the rest recorded as `unobservable`.
@@ -23,3 +23,5 @@ because it changes the record schema (bump `schema_version`).
   Record in `docs/research/experiments-index.md`. Budget 300 ms added per run.
 - [ ] **8. Docs.** Roadmap, changelog, plan doc.
 - [ ] **9. Security checkpoint.** Extend the privacy test: coverage fields hold no paths or values.
+
+Note 2026-12-12: tasks 2 to 5 built test-first on `feat/trp-95-coverage-manifest`. The `observations` field on the fingerprint (untracked_unobserved, submodules, env_file_present) was added in task 4 as the design (section 7) requires. Existing tests untouched; new tests are in `types-v2`, `coverage`, `fingerprint-observations` and `recorder-v2`.
