@@ -66,9 +66,11 @@ const profileSchema = z.strictObject({
   /** `hermetic` commands may be reusable; `unknown` never are. */
   class: z.enum(["hermetic", "unknown"]),
   /** Categories that must be `exact` in a record for it to count. At least one. */
-  required_exact: z.array(categorySchema).min(1).refine(uniqueCategories, { message: "duplicate_category" }),
-  /** Categories allowed to be `absent` instead of `exact`. */
-  allow_absent: z.array(categorySchema).refine(uniqueCategories, { message: "duplicate_category" }).optional(),
+  // `.meta({ uniqueItems: true })` puts the uniqueness rule into the published JSON Schema too
+  // (schema 1.1); the refine keeps it enforced by the parser.
+  required_exact: z.array(categorySchema).min(1).refine(uniqueCategories, { message: "duplicate_category" }).meta({ uniqueItems: true }),
+  /** Categories allowed to be `absent` instead of `exact`. Must be a subset of `required_exact` (schema 1.1). */
+  allow_absent: z.array(categorySchema).refine(uniqueCategories, { message: "duplicate_category" }).meta({ uniqueItems: true }).optional(),
   /** Weakest origin that may satisfy this profile. Closed enum; unknown fails closed. */
   origin_required: z.enum(POLICY_ORIGINS),
   /** How long a record stays valid. Default 24 h, ceiling 168 h (7 days). */
@@ -82,12 +84,19 @@ const profileSchema = z.strictObject({
   if (p.tier === "V4" && p.reuse !== "off") {
     ctx.addIssue({ code: "custom", message: "tier_never_reuses", path: ["reuse"] });
   }
+  // Schema 1.1: listing a category as allowed-absent only means something if it is required.
+  if (p.allow_absent?.some((cat) => !p.required_exact.includes(cat))) {
+    ctx.addIssue({ code: "custom", message: "allow_absent_not_required", path: ["allow_absent"] });
+  }
 });
 
 /** The whole policy file. */
 export const policySchema = z.strictObject({
-  /** `MAJOR.MINOR`. Readers accept the same MAJOR and any MINOR. */
-  schema_version: z.string().regex(/^\d+\.\d+$/),
+  /**
+   * `MAJOR.MINOR`. Readers accept the same MAJOR and any MINOR. The pattern pins MAJOR 1 so the
+   * published JSON Schema rejects an unknown MAJOR too (schema 1.1). Must match POLICY_SCHEMA_MAJOR.
+   */
+  schema_version: z.string().regex(/^1\.\d+$/),
   profiles: z.array(profileSchema).max(POLICY_MAX_PROFILES),
 }).superRefine((pol, ctx) => {
   const ids = pol.profiles.map((p) => p.id);
