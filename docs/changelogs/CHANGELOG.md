@@ -12,6 +12,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Changed
 - **TRP-97:** verification policy schema 1.1, from the policy layer's conformance review. `allow_absent` must now be a subset of `required_exact` (a tightening: such files are rejected, and fixture `valid-allow-absent.json` flips to invalid). The published JSON Schema now carries `uniqueItems` on category lists and pins `schema_version` to MAJOR 1. New fixtures for a stronger origin than the tier needs. 31 fixtures in total.
 
+### Added
+- **CI guide** `docs/engineering/ci.md`: what the local pre-push gate and GitHub Actions run, when GitHub skips (docs-only changes, superseded PR pushes), and when a `[skip ci]` commit message is acceptable (rarely; never for code, tests, schemas, dependencies or workflows).
+
 ### Fixed
 - **TRP-100 / BUG-023:** `get_verification_evidence` now checks that `cwd` is inside the project by real path, not only lexically. A symlink inside the project that points outside is refused, and so is a `cwd` that does not exist.
 
