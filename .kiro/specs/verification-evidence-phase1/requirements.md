@@ -22,8 +22,9 @@ the exact run later.
   `execution_id` (UUID v4). No other field is added, removed or changed.
 - [ ] AC2: Non-JSON results (allowlist rejection, spawn error, `isError: true`) are returned
   unchanged and produce **no** evidence record (nothing ran).
-- [ ] AC3: If evidence recording fails for any reason, the original result is still returned,
-  with `execution_id` (the ID is generated before recording is attempted).
+- [ ] AC3: If evidence recording fails or is disabled, the original result is returned
+  unchanged, **without** `execution_id` — an ID must always resolve to a record
+  (changed 2026-12-12 after code review).
 
 ### REQ-2 — Normalized command
 As the future decision engine, I need a stable key for "the same check".
@@ -75,8 +76,9 @@ As the future decision engine, I need a stable key for "the same check".
 ### REQ-5 — Evidence store
 **Acceptance Criteria**
 
-- [ ] AC1: Records append, one JSON line each, to `<worktree>/.tracepulse/evidence/records.jsonl`
-  (decision D3), created on first write with mode 0600 (dir 0700).
+- [ ] AC1: Records append, one JSON line each, to `<project root>/.tracepulse/evidence/records.jsonl`
+  (decision D3: the project's own `.tracepulse/`, even when `cwd` is another repo), created on
+  first write with mode 0600 (dir 0700) plus a `.gitignore` containing `*`.
 - [ ] AC2: Each record has `integrity.prev_record_hash` and `integrity.record_hash`
   (sha256 of canonical JSON of the record without `integrity`). The first record's
   `prev_record_hash` is `null`.
@@ -97,6 +99,22 @@ As the future decision engine, I need a stable key for "the same check".
   the evidence record itself carries `execution_id`, status, `duration_ms`, `fingerprint_ms`.
 - [ ] AC3: Recording can be disabled with env `TRACEPULSE_EVIDENCE=off` (then no record, but
   `execution_id` is still returned).
+
+### REQ-7 — Review hardening (2026-12-12)
+
+**Acceptance Criteria**
+
+- [x] AC1: Test-runner detection strips stacked launchers and launcher flags, and recognizes
+  package-manager bin runs, `run test:*` scripts, `make test`, `tox`, `nox`. An unrecognized
+  command that reported test counts is judged as a test run.
+- [x] AC2: `.tracepulse/` untracked files are excluded from the content digest.
+- [x] AC3: Gitignored `.env*` files at root and cwd are fingerprinted by size+mtime (content never read).
+- [x] AC4: The node/python binaries the child resolves on its PATH (node_modules/.bin and .venv/bin
+  first) are fingerprinted by resolved-path hash + size + mtime.
+- [x] AC5: Retention never rewrites a chain that does not verify; appends made during a rewrite are
+  verified and carried over; temp file names are unique per process.
+- [x] AC6: Declared env vars are treated as secret by name or value.
+- [x] AC7: Commands with no text or shell metacharacters are not fingerprinted.
 
 ## Non-functional
 

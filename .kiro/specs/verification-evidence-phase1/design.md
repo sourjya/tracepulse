@@ -139,8 +139,9 @@ Timeout detection: `exit_code === null && /timed out/i.test(summary)`.
 
 ## 6. Store
 
-- Path: `<worktree root>/.tracepulse/evidence/records.jsonl`; falls back to
-  `<process cwd>/.tracepulse/evidence/` when the run is outside a worktree.
+- Path: `<project root>/.tracepulse/evidence/records.jsonl` (server `cwd` option, else process
+  cwd) — never inside another repo, even when `cwd` points there. A `.gitignore` with `*` is
+  written next to it. (Changed after review, REQ-7.)
 - Append: `appendFileSync` of one line (`O_APPEND`), mode 0600; dir 0700.
 - Hash chain: store keeps the last `record_hash` in memory after open (read on open from
   the last valid line).

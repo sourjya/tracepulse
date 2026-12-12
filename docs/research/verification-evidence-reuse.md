@@ -151,9 +151,9 @@ One JSON object per run, appended to
   },
 
   "policy": {                               // G15 (filled only when a profile is supplied)
-    "profile_id": "unit-fast", "tier": "inner-loop", "profile_digest": "sha256..."
+    "profile_id": "unit-fast", "tier": "V0", "profile_digest": "sha256..."
   },
-  "refs": { "task": "TRP-90", "milestone": null },  // opaque strings, never resolved by TracePulse
+  "refs": { "task": "TIQ-1", "milestone": "TIQ-100/M1" },  // task = ticket alias; milestone = <stream alias>/<milestone id>; opaque, never resolved
 
   "integrity": {                            // G14
     "prev_record_hash": "sha256 of previous line",
@@ -275,7 +275,7 @@ Response:
   "decision": "invalidated",
   "reason": "content_changed",
   "detail": "tracked_diff_digest differs (3 files changed since record)",
-  "policy": { "profile_id": "unit-fast", "tier": "inner-loop", "source": ".tracepulse/verification-policy.json" },
+  "policy": { "profile_id": "unit-fast", "tier": "V0", "source": ".tracepulse/verification-policy.json" },
   "candidate": { "execution_id": "01JF...", "origin": "local",
                  "finished_at": "2026-12-12T06:43:41Z", "status": "passed" },
   "action": "run_fresh",
@@ -426,7 +426,7 @@ Per repo and per week, from the `verification` journal rollup:
 { "type": "verification", "ts": 0, "sid": "...", "data": {
   "kind": "request|execution|decision|reuse|forced_fresh|shadow_mismatch",
   "execution_id": "...", "decision": "invalidated", "reason": "content_changed",
-  "profile_id": "unit-fast", "tier": "inner-loop",
+  "profile_id": "unit-fast", "tier": "V0",
   "duration_ms": 31782, "lookup_ms": 142, "fingerprint_ms": 88,
   "avoided_ms_estimate": 0, "refs": { "task": "TRP-90" } } }
 ```
@@ -435,6 +435,17 @@ The journal is truncated on startup, so these entries are also rolled up into
 `telemetry.json` by the existing compactor (new `verification` section).
 
 ---
+
+## 11b. Shared contract with the policy layer and ticket system (2026-12-12)
+
+- `policy.tier` uses the shared tokens `V0`–`V4` (owned by the policy layer). `V0` =
+  development feedback; TracePulse still records V0 runs locally, but nothing is attached to
+  a ticket. No profile → `tier: null` → `fresh_required`.
+- `refs.task` = ticket alias; `refs.milestone` = `<stream alias>/<milestone id>`. Stored as
+  opaque strings with a light shape check; invalid values become `null` with flag `invalid_ref`.
+- Summary handed to the ticket system: `execution_id` (UUID v4, opaque), `tier`, `origin`,
+  `status`, `revision.head`, `revision.dirty`, `result_origin`. Evidence from a dirty
+  worktree does not prove a commit passed.
 
 ## 12. Decisions (2026-12-12, owner)
 

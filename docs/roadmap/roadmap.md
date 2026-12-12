@@ -495,6 +495,9 @@ See `docs/ideas/log-ingestion-flexibility.md` for full technical designs.
 | ADR | Decision | Date |
 |-----|----------|------|
 | [ADR-001](../decisions/ADR-001-tech-stack.md) | Tech Stack & Architecture | 2026-04-27 |
+| [ADR-003](../decisions/ADR-003-browser-error-capture.md) | Browser Error Capture Strategy | 2026-04-29 |
+| [ADR-002](../decisions/ADR-002-golden-file-testing.md) | Golden File Testing for Error Parsers | 2026-05-01 |
+| [ADR-004](../decisions/ADR-004-claude-code-harness-parity.md) | Claude Code harness parity — dogfood the gate + port Kiro hooks | 2026-07-18 |
 | [ADR-005](../decisions/ADR-005-verification-evidence-store.md) | Verification evidence store — record every run_and_watch, decide later (M29) | 2026-12-12 |
 
 ## Feedback Log

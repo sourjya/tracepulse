@@ -88,6 +88,14 @@ ceiling so slow CI hosts do not flake; the budget is read from the printed line.
 | p95 | 59.5 ms |
 | max | 70.9 ms |
 
+### Re-run after review hardening (2026-12-12, dirty worktree mid-change, 20 runs)
+Adds child-binary stat/realpath and `.env*` listing.
+| Metric | Result |
+|--------|--------|
+| p50 | 89.9 ms |
+| p95 | 103.1 ms |
+| max | 115.6 ms |
+
 **Method notes / traps:** cost scales with the size of the dirty diff and untracked files,
 not repo size. Re-measure on a heavily dirty worktree and on a large monorepo before
 Phase 2 relies on the number. Untracked files > 16 MB hash by size+mtime (bounded cost).

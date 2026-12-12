@@ -17,8 +17,9 @@ journal cannot hold it: it is truncated on every startup after compaction.
 
 ## Decision
 
-1. **A separate, append-only evidence store** per worktree at
-   `.tracepulse/evidence/records.jsonl` (owner decision D3). Not the journal.
+1. **A separate, append-only evidence store** in the project's own
+   `.tracepulse/evidence/records.jsonl` (owner decision D3) — never written into another
+   repo, even when `cwd` points there. Not the journal.
 2. **Record by wrapping the tool registration**, not by editing `run-and-watch.ts`. The
    handler stays byte-identical; the wrapper adds one field, `execution_id` (owner
    decision D1).
@@ -31,7 +32,12 @@ journal cannot hold it: it is truncated on every startup after compaction.
    `incomplete`, not `passed`.
 6. **Integrity by hash chain** in Phase 1; HMAC with a key outside the worktree in Phase 4.
 7. **UUID v4** for `execution_id` via `node:crypto`; no ULID dependency.
-8. **Best-effort**: evidence failure never fails or alters the tool call beyond the ID.
+8. **Best-effort**: evidence failure never fails or alters the tool call; `execution_id` is
+   returned only when a record was written.
+9. **Retention never launders**: a chain that does not verify is left untouched; appends
+   made during a prune are verified and carried over (review, 2026-12-12).
+10. **Inputs include what git cannot see**: the child's node/python binaries and gitignored
+    `.env*` files (size+mtime, content never read).
 
 ## Alternatives considered
 
@@ -48,8 +54,9 @@ journal cannot hold it: it is truncated on every startup after compaction.
 
 - Every `run_and_watch` pays fingerprint cost (target p95 < 300 ms; measured in TRP-92 E1).
 - One additive response field; agents that ignore unknown fields are unaffected.
-- Two TracePulse processes on one worktree can interleave lines and break the chain;
-  detectable, and Phase 2 treats such records as unverifiable.
+- Two TracePulse processes on one project can interleave lines and break the chain;
+  detectable, and Phase 2 treats such records as unverifiable. A record appended in the
+  microsecond window between a prune's tail re-read and its rename can be lost (accepted).
 - Disk: ~2 KB per run; retention 30 d / 10 000 records.
 - Phase 2 can be built purely as a reader of this store.
 

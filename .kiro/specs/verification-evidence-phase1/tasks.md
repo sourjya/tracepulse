@@ -88,6 +88,21 @@ All test/build/lint runs via TracePulse `run_and_watch`. One branch, one PR at t
 
 **Checkpoint D:** commit.
 
+## Phase R — Code-review fixes (2026-12-12, REQ-7)
+
+Review run on the branch diff found 6 important + 4 minor issues. Tests written first (RED seen), then fixed.
+
+- [x] **R1. Test-runner detection** (`status.ts`) — stacked launchers, flags, pm bin runs, scripts; counts fallback.
+- [x] **R2. Self-invalidation** — `.tracepulse/` excluded from untracked digest; store moved to project root; `.gitignore` in evidence dir.
+- [x] **R3. Retention laundering** — broken chains are never re-signed.
+- [x] **R4. Retention race** — unique tmp; tail re-read, verified, carried over; abort if file shrank.
+- [x] **R5. Child toolchain** — `toolchain.binaries_digest` from the child's PATH.
+- [x] **R6. Ignored config** — `local_files` (`.env*`, size+mtime).
+- [x] **R7. Rejected commands** — no fingerprint for empty/metachar commands. (Allowlist-rejected commands are still fingerprinted: the allowlist lives in the handler; cost ~50–100 ms.)
+- [x] **R8. Secret by value** in declared env.
+- [x] **R9. Dangling IDs** — `execution_id` only when a record was written.
+- [~] **R10. `readOnlyHint`** — kept `true`, not changed: after R2 the only write is TracePulse's own project-local state (like the event journal other read-only tools already write); run_and_watch already ran arbitrary commands under this hint. Revisit if the MCP spec tightens the hint.
+
 ## Phase E — Verify + docs
 
 - [x] **E1. Fingerprint benchmark (NFR-1).** `tests/benchmarks/evidence-fingerprint.bench.test.ts`
