@@ -10,7 +10,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, chmodSync, utimesSync, statSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, chmodSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { computeFingerprint, createDefaultFingerprintDeps, type Fingerprint, type FingerprintDeps } from "@/evidence/fingerprint.js";
@@ -88,11 +88,14 @@ describe("coverage mutations (real git)", () => {
 
   it("F1: same-size .env edit with restored mtime is NOT seen by the digest, and is flagged", async () => {
     const p = join(dir, ".env.test");
+    // Pin mtime to a whole-second value before and after the edit: a Date built from a
+    // fractional mtime can round differently, which made this test flaky on CI.
+    const FIXED = 1_700_000_000;
     writeFileSync(p, "KEY=aaaa\n");
+    utimesSync(p, FIXED, FIXED);
     const before = await run();
-    const mtime = statSync(p).mtime;
     writeFileSync(p, "KEY=bbbb\n");
-    utimesSync(p, mtime, mtime);
+    utimesSync(p, FIXED, FIXED);
     const after = await run();
     // Known blind spot: size and mtime match, so the digest is equal.
     expect(after.inputs.inputs_digest).toBe(before.inputs.inputs_digest);
