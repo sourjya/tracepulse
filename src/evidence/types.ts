@@ -14,10 +14,47 @@
  */
 
 import type { TestCounts } from "@/tools/test-counts.js";
-import { EVIDENCE_SCHEMA_ID } from "@/constants/evidence.js";
+import { EVIDENCE_SCHEMA_ID, EVIDENCE_SCHEMA_V2_ID, EVIDENCE_HINT_REASONS } from "@/constants/evidence.js";
 
 /** Re-export so callers do not need the constants module for the schema id. */
 export const EVIDENCE_SCHEMA = EVIDENCE_SCHEMA_ID;
+
+/** Schema id written by Phase 1.5 and later (TRP-95, ADR-006). */
+export const EVIDENCE_SCHEMA_V2 = EVIDENCE_SCHEMA_V2_ID;
+
+/**
+ * How well one input category was observed (ADR-006).
+ * - exact: content hashed in full
+ * - metadata_only: size and mtime only (never enough for reuse)
+ * - absent: looked for, not present
+ * - unobservable: could not be read, or TracePulse does not look at it yet
+ * - not_applicable: the category does not apply to this run
+ */
+export const COVERAGE_STATES = ["exact", "metadata_only", "absent", "unobservable", "not_applicable"] as const;
+export type CoverageState = (typeof COVERAGE_STATES)[number];
+
+/** The 12 input categories of the coverage manifest (design section 2). */
+export const COVERAGE_CATEGORIES = [
+  "tracked_content",
+  "untracked_content",
+  "ignored_declared_inputs",
+  "lockfiles",
+  "installed_dependencies",
+  "workspace_links",
+  "built_artifacts",
+  "toolchain",
+  "environment",
+  "secrets",
+  "platform",
+  "external_state",
+] as const;
+export type CoverageCategory = (typeof COVERAGE_CATEGORIES)[number];
+
+/** One state per category. */
+export type EvidenceCoverage = { readonly [K in CoverageCategory]: CoverageState };
+
+/** Advisory only: never enables reuse (ADR-006). */
+export type EligibilityHint = "not_eligible" | "needs_policy";
 
 /**
  * Derived outcome of a run. Never copied from `success`:
@@ -104,7 +141,8 @@ export interface EvidenceResult {
 
 /** A complete v1 evidence record. */
 export interface EvidenceRecord {
-  readonly schema: typeof EVIDENCE_SCHEMA_ID;
+  /** v1 (Phase 1) or v2 (Phase 1.5+). v1 records lack the optional fields below. */
+  readonly schema: typeof EVIDENCE_SCHEMA_ID | typeof EVIDENCE_SCHEMA_V2_ID;
   /** UUID v4, also returned to the agent in the run_and_watch result. */
   readonly execution_id: string;
   /** Where the evidence came from. Phase 1: always "local". */
@@ -126,6 +164,16 @@ export interface EvidenceRecord {
   readonly timing: { readonly fingerprint_ms: number };
   readonly policy: null;
   readonly refs: null;
+  /** v2: per-category observation state. Absent on v1 records, which readers treat as not eligible. */
+  readonly coverage?: EvidenceCoverage;
+  /** v2: version of the fingerprint analyzer that wrote this record. */
+  readonly analyzer_version?: number;
+  /** v2: true only when pre-run and post-run content digests were equal. */
+  readonly stable?: boolean;
+  /** v2: advisory hint for the Phase 2 shadow comparison. */
+  readonly eligibility_hint?: EligibilityHint;
+  /** v2: fixed reason codes behind the hint (no free text). */
+  readonly hint_reasons?: string[];
   /** Hash chain: record_hash = sha256(canonical record without integrity). */
   readonly integrity: { readonly prev_record_hash: string | null; readonly record_hash: string; readonly hmac: null };
 }
@@ -133,6 +181,26 @@ export interface EvidenceRecord {
 /** True for a plain (non-array) object. */
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/**
+ * Check the fields v2 adds. A malformed v2 record is rejected (and so never trusted).
+ *
+ * @param value - Parsed record already known to be an object with schema v2.
+ * @returns True when coverage, analyzer_version, stable, hint and reasons are well formed.
+ */
+function hasValidV2Fields(value: Record<string, unknown>): boolean {
+  const cov = value.coverage;
+  if (!isObj(cov)) return false;
+  for (const cat of COVERAGE_CATEGORIES) {
+    if (!COVERAGE_STATES.includes(cov[cat] as CoverageState)) return false;
+  }
+  if (!Number.isInteger(value.analyzer_version)) return false;
+  if (typeof value.stable !== "boolean") return false;
+  if (value.eligibility_hint !== "not_eligible" && value.eligibility_hint !== "needs_policy") return false;
+  const reasons = value.hint_reasons;
+  if (!Array.isArray(reasons) || !reasons.every((r) => typeof r === "string" && EVIDENCE_HINT_REASONS.includes(r))) return false;
+  return true;
 }
 
 /**
@@ -147,7 +215,7 @@ function isObj(v: unknown): v is Record<string, unknown> {
  */
 export function isEvidenceRecord(value: unknown): value is EvidenceRecord {
   if (!isObj(value)) return false;
-  if (value.schema !== EVIDENCE_SCHEMA_ID) return false;
+  if (value.schema !== EVIDENCE_SCHEMA_ID && value.schema !== EVIDENCE_SCHEMA_V2_ID) return false;
   if (typeof value.execution_id !== "string" || value.execution_id.length === 0) return false;
   if (value.origin !== "local") return false;
   for (const key of ["producer", "repo", "revision", "command", "scope", "inputs", "external_state", "result", "timing", "integrity"]) {
@@ -158,6 +226,7 @@ export function isEvidenceRecord(value: unknown): value is EvidenceRecord {
   const command = value.command as Record<string, unknown>;
   if (!Array.isArray(command.argv) || typeof command.normalized_key !== "string") return false;
   if (typeof value.unverifiable_inputs !== "boolean") return false;
+  if (value.schema === EVIDENCE_SCHEMA_V2_ID && !hasValidV2Fields(value)) return false;
   const integrity = value.integrity as Record<string, unknown>;
   if (typeof integrity.record_hash !== "string") return false;
   return true;
