@@ -106,6 +106,38 @@ describe("parsePolicy fail-closed behavior", () => {
   });
 });
 
+describe("schema 1.1 rules (TRP-97, policy layer suggestions on KRL-57)", () => {
+  const doc = JSON.parse(readFileSync(SCHEMA_FILE, "utf8")) as Record<string, unknown>;
+  const text = JSON.stringify(doc);
+
+  it("the JSON Schema itself rejects an unknown MAJOR (pattern pins MAJOR 1)", () => {
+    expect(text).toContain('"pattern":"^1\\\\.\\\\d+$"');
+  });
+
+  it("the JSON Schema itself marks category lists as uniqueItems", () => {
+    expect((text.match(/"uniqueItems":true/g) ?? []).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("allow_absent must be a subset of required_exact", () => {
+    const base = { schema_version: "1.1", profiles: [{ id: "p", tier: "V0", match: { argv_prefix: ["npm", "test"] }, class: "hermetic", required_exact: ["tracked_content", "lockfiles"], origin_required: "local", reuse: "off" }] };
+    const ok = { ...base, profiles: [{ ...base.profiles[0], allow_absent: ["lockfiles"] }] };
+    const bad = { ...base, profiles: [{ ...base.profiles[0], allow_absent: ["environment"] }] };
+    expect(parsePolicy(JSON.stringify(ok)).ok).toBe(true);
+    expect(parsePolicy(JSON.stringify(bad)).ok).toBe(false);
+  });
+
+  it("a stronger origin than the tier needs is allowed (V0 with ci, V1 with reviewer)", () => {
+    for (const [tier, origin] of [["V0", "ci"], ["V1", "reviewer"], ["V2", "reviewer"]] as const) {
+      const p = { schema_version: "1.1", profiles: [{ id: "p", tier, match: { argv_prefix: ["npm", "test"] }, class: "hermetic", required_exact: ["tracked_content"], origin_required: origin, reuse: "off" }] };
+      expect(parsePolicy(JSON.stringify(p)).ok, `${tier}/${origin}`).toBe(true);
+    }
+  });
+
+  it("1.0 files without the tightened field still parse (same MAJOR, any MINOR)", () => {
+    expect(parsePolicy(readFileSync(join(FIXTURE_DIR, "valid-minimal.json"), "utf8")).ok).toBe(true);
+  });
+});
+
 describe("published JSON Schema file", () => {
   /** Generated from the parser's own zod schema so the two cannot drift. */
   const generated = `${JSON.stringify(z.toJSONSchema(policySchema), null, 2)}\n`;
